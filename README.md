@@ -63,6 +63,7 @@ https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
 ## Daftar Plugin
 
 > ✅ **Stable**: sudah dites dan berjalan normal.
+>
 > ⚠️ **Development**: masih tahap pengembangan, sebagian server atau fitur mungkin belum jalan.
 
 
