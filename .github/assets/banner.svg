@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Nonton Indo: ekstensi CloudStream 3 untuk situs streaming Indonesia">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B1838"/>
+      <stop offset="1" stop-color="#0A0918"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF4D5E"/>
+      <stop offset="1" stop-color="#D61F35"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A3470"/>
+      <stop offset="1" stop-color="#1C1940"/>
+    </linearGradient>
+    <linearGradient id="cardRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF4D5E"/>
+      <stop offset="1" stop-color="#7A1424"/>
+    </linearGradient>
+    <linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A2550"/>
+      <stop offset="1" stop-color="#0D0B1E"/>
+    </linearGradient>
+    <radialGradient id="glowRed" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF4D5E" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FF4D5E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6C63FF" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6C63FF" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.5" fill="#FFFFFF" fill-opacity="0.06"/>
+    </pattern>
+    <clipPath id="screen">
+      <rect x="36" y="80" width="184" height="128" rx="28"/>
+    </clipPath>
+    <g id="poster">
+      <rect width="150" height="210" rx="18" fill="url(#card)"/>
+      <rect x="14" y="160" width="90" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.25"/>
+      <rect x="14" y="180" width="60" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.15"/>
+      <circle cx="75" cy="85" r="26" fill="#FFFFFF" fill-opacity="0.12"/>
+      <path d="M67 72 L67 98 L89 85 Z" fill="#FFFFFF" fill-opacity="0.5"/>
+    </g>
+    <g id="posterRed">
+      <rect width="150" height="210" rx="18" fill="url(#cardRed)"/>
+      <rect x="14" y="160" width="90" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.4"/>
+      <rect x="14" y="180" width="60" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.25"/>
+      <circle cx="75" cy="85" r="26" fill="#FFFFFF" fill-opacity="0.18"/>
+      <path d="M67 72 L67 98 L89 85 Z" fill="#FFFFFF" fill-opacity="0.8"/>
+    </g>
+  </defs>
+
+  <!-- latar -->
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <circle cx="640" cy="300" r="380" fill="url(#glowRed)"/>
+  <circle cx="90" cy="600" r="320" fill="url(#glowBlue)"/>
+  <circle cx="1210" cy="40" r="300" fill="url(#glowBlue)"/>
+
+  <!-- poster kiri -->
+  <g opacity="0.55">
+    <use href="#poster" transform="translate(-40 70) rotate(-12)"/>
+    <use href="#posterRed" transform="translate(110 300) rotate(-6)"/>
+    <use href="#poster" transform="translate(-30 360) rotate(-14)"/>
+  </g>
+  <!-- poster kanan -->
+  <g opacity="0.55">
+    <use href="#posterRed" transform="translate(1090 40) rotate(10)"/>
+    <use href="#poster" transform="translate(1000 300) rotate(6)"/>
+    <use href="#poster" transform="translate(1170 330) rotate(14)"/>
+  </g>
+
+  <!-- logo -->
+  <g transform="translate(565 92) scale(0.586)">
+    <rect width="256" height="256" rx="58" fill="url(#logoBg)"/>
+    <rect width="256" height="256" rx="58" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="3"/>
+    <g stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none">
+      <path d="M96 40 L128 76"/>
+      <path d="M160 40 L128 76"/>
+    </g>
+    <circle cx="96" cy="40" r="9" fill="#FF4D5E"/>
+    <circle cx="160" cy="40" r="9" fill="#FF4D5E"/>
+    <g clip-path="url(#screen)">
+      <rect x="36" y="80" width="184" height="64" fill="url(#red)"/>
+      <rect x="36" y="144" width="184" height="64" fill="#F5F5FA"/>
+    </g>
+    <rect x="36" y="80" width="184" height="128" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="6"/>
+    <path d="M112 118 L112 170 L154 144 Z" fill="#0D0B1E" stroke="#0D0B1E" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M100 226 H156" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>
+  </g>
+
+  <!-- judul -->
+  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="640" y="350" font-size="92" font-weight="800" letter-spacing="-1">
+      <tspan fill="#FFFFFF">Nonton </tspan><tspan fill="url(#red)">Indo</tspan>
+    </text>
+    <text x="640" y="404" font-size="29" fill="#C9C6E8">Ekstensi CloudStream 3 untuk situs streaming Indonesia</text>
+
+    <!-- chip kategori -->
+    <g font-size="22" font-weight="600" fill="#FFFFFF">
+      <rect x="301" y="440" width="130" height="46" rx="23" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.18"/>
+      <text x="366" y="471">Anime</text>
+      <rect x="447" y="440" width="150" height="46" rx="23" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.18"/>
+      <text x="522" y="471">Donghua</text>
+      <rect x="613" y="440" width="200" height="46" rx="23" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.18"/>
+      <text x="713" y="471">Film &amp; Series</text>
+      <rect x="829" y="440" width="150" height="46" rx="23" fill="url(#red)"/>
+      <text x="904" y="471">Sub Indo</text>
+    </g>
+
+    <text x="640" y="580" font-size="20" fill="#8A86B8" letter-spacing="1">github.com/ExtremeBoyGG/nonton-indo</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Nonton Indo">
+  <defs>
+    <linearGradient id="ni-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A2550"/>
+      <stop offset="1" stop-color="#0D0B1E"/>
+    </linearGradient>
+    <linearGradient id="ni-red" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF4D5E"/>
+      <stop offset="1" stop-color="#D61F35"/>
+    </linearGradient>
+    <clipPath id="ni-screen">
+      <rect x="36" y="80" width="184" height="128" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <rect width="256" height="256" rx="58" fill="url(#ni-bg)"/>
+
+  <!-- antena -->
+  <g stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M96 40 L128 76"/>
+    <path d="M160 40 L128 76"/>
+  </g>
+  <circle cx="96" cy="40" r="9" fill="#FF4D5E"/>
+  <circle cx="160" cy="40" r="9" fill="#FF4D5E"/>
+
+  <!-- layar merah putih -->
+  <g clip-path="url(#ni-screen)">
+    <rect x="36" y="80" width="184" height="64" fill="url(#ni-red)"/>
+    <rect x="36" y="144" width="184" height="64" fill="#F5F5FA"/>
+  </g>
+  <rect x="36" y="80" width="184" height="128" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="6"/>
+
+  <!-- tombol play -->
+  <path d="M112 118 L112 170 L154 144 Z" fill="#0D0B1E" stroke="#0D0B1E" stroke-width="12" stroke-linejoin="round"/>
+
+  <!-- kaki tv -->
+  <path d="M100 226 H156" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>
+</svg>
