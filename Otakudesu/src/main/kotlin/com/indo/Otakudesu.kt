@@ -1,10 +1,14 @@
 package com.indo
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addAniListId
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
+import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.httpsify
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 
@@ -109,23 +113,119 @@ class Otakudesu : MainAPI() {
         } catch (e: Exception) { null }
     }
 
+    private fun qualityOf(text: String): Int = when {
+        text.contains("1080") -> Qualities.P1080.value
+        text.contains("720")  -> Qualities.P720.value
+        text.contains("480")  -> Qualities.P480.value
+        text.contains("360")  -> Qualities.P360.value
+        text.contains("240")  -> Qualities.P240.value
+        else -> Qualities.Unknown.value
+    }
+
+    /**
+     * Streaming mirrors (div.mirrorstream). Each link carries base64 JSON {id, i, q}; the page's
+     * script asks admin-ajax for a nonce, then posts the JSON with it and gets the player iframe
+     * back as base64 HTML.
+     */
+    private suspend fun loadMirrors(
+        document: org.jsoup.nodes.Document,
+        data: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val mirrors = document.select("div.mirrorstream ul").flatMap { ul ->
+            val quality = qualityOf(ul.className() + " " + ul.ownText())
+            ul.select("a[data-content]").map { Triple(it.attr("data-content"), it.text().trim(), quality) }
+        }
+        if (mirrors.isEmpty()) return
+
+        val scripts = document.select("script").joinToString("\n") { it.data() }
+        val nonceAction = NONCE_ACTION.find(scripts)?.groupValues?.get(1) ?: DEFAULT_NONCE_ACTION
+        val embedAction = EMBED_ACTION.find(scripts)?.groupValues?.get(1) ?: DEFAULT_EMBED_ACTION
+        val ajax = "$mainUrl/wp-admin/admin-ajax.php"
+        val ajaxHeaders = ua + mapOf("X-Requested-With" to "XMLHttpRequest")
+
+        val nonce = try {
+            app.post(ajax, data = mapOf("action" to nonceAction), headers = ajaxHeaders, referer = data)
+                .parsedSafe<AjaxResponse>()?.data
+        } catch (e: Exception) { null } ?: return
+
+        mirrors.amap { (content, server, quality) ->
+            if (server.contains("mega", true)) return@amap // Mega decrypts in the browser; not playable here.
+            try {
+                val fields = tryParseJson<Map<String, Any?>>(String(base64DecodeArray(content)))
+                    ?.mapValues { it.value.toString() } ?: return@amap
+                val html = app.post(
+                    ajax,
+                    data = fields + mapOf("nonce" to nonce, "action" to embedAction),
+                    headers = ajaxHeaders,
+                    referer = data
+                ).parsedSafe<AjaxResponse>()?.data?.let { String(base64DecodeArray(it)) } ?: return@amap
+                val src = Regex("""src=["']([^"']+)""").find(html)?.groupValues?.get(1) ?: return@amap
+                loadMirror(httpsify(src), server, quality, data, subtitleCallback, callback)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private suspend fun loadMirror(
+        src: String,
+        server: String,
+        quality: Int,
+        referer: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val label = server.replaceFirstChar { it.uppercase() }
+        when {
+            // desustream players: desudrive (jwplayer, Drive API file), otakustream/ondesu (<source>,
+            // googlevideo), odcdn (cdn.odcloud.net mp4), arcg (archive.org mp4).
+            src.contains("desustream") -> {
+                val page = app.get(src, headers = ua, referer = "$mainUrl/").text
+                val file = (Regex(""""file"\s*:\s*"([^"]+)"""").find(page)?.groupValues?.get(1)
+                    ?: Regex("""<source[^>]+src="([^"]+)"""").find(page)?.groupValues?.get(1)
+                    ?: Regex("""https?://[^"'\s<>]+\.(?:mp4|m3u8)[^"'\s<>]*""").find(page)?.value)
+                    ?.replace("\\/", "/")?.replace("&amp;", "&")
+                    ?: return
+                val type = if (file.contains(".m3u8")) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                callback(newExtractorLink(name, "$label ${qualityName(quality)}".trim(), file, type) {
+                    this.quality = quality
+                    this.referer = src
+                })
+            }
+            // odvidhide.com is a VidHide mirror that CloudStream's extractor list does not name.
+            src.contains("vidhide", true) ->
+                com.lagradost.cloudstream3.extractors.VidHidePro().getUrl(src, referer, subtitleCallback, callback)
+            // desudrive.com/stream/*.php wraps another host (yourupload, ...) in an iframe.
+            src.contains("desudrive.com/stream") -> {
+                val inner = app.get(src, headers = ua, referer = "$mainUrl/").document
+                    .selectFirst("iframe[src]")?.attr("src")?.let { httpsify(it) } ?: return
+                loadExtractor(inner, src, subtitleCallback, callback)
+            }
+            else -> loadExtractor(src, referer, subtitleCallback, callback)
+        }
+    }
+
+    private fun qualityName(quality: Int) = if (quality > 0) "${quality}p" else ""
+
+    data class AjaxResponse(@JsonProperty("data") val data: String? = null)
+
     override suspend fun loadLinks(data: String, isCasting: Boolean, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit): Boolean {
         val document = app.get(data, headers = ua).document
 
+        try {
+            loadMirrors(document, data, subtitleCallback, callback)
+        } catch (_: Exception) {
+        }
+
         document.select("div.download li").forEach { li ->
             val qualityText = li.selectFirst("strong")?.text() ?: ""
-            val quality = when {
-                qualityText.contains("1080") -> Qualities.P1080.value
-                qualityText.contains("720")  -> Qualities.P720.value
-                qualityText.contains("480")  -> Qualities.P480.value
-                qualityText.contains("360")  -> Qualities.P360.value
-                qualityText.contains("240")  -> Qualities.P240.value
-                else -> Qualities.Unknown.value
-            }
+            val quality = qualityOf(qualityText)
 
             li.select("a[href]").forEach { a ->
                 val href = a.attr("href").ifBlank { null } ?: return@forEach
                 val serverName = a.text().trim().ifBlank { "Download" }
+                if (DEAD_HOSTS.containsMatchIn(serverName)) return@forEach
 
                 val realUrl = if (href.contains("link.desustream.com")) {
                     resolveDesuLink(href) ?: return@forEach
@@ -133,6 +233,10 @@ class Otakudesu : MainAPI() {
 
                 val fixedUrl = fixUrl(realUrl)
                 val lowerUrl = fixedUrl.lowercase()
+                // Dead or browser-only hosts: letsupload.co (SSL errors, #24), zippyshare (closed),
+                // mega (decrypts in the browser). Their .mp4-looking URLs would otherwise be passed
+                // to the player as direct media.
+                if (DEAD_HOSTS.containsMatchIn(lowerUrl)) return@forEach
 
                 // Hanya bypass extractor kalau memang link media langsung.
                 // Pixeldrain/KrakenFiles biasanya butuh extractor (halaman, bukan file stream langsung).
@@ -192,4 +296,11 @@ class Otakudesu : MainAPI() {
         return true
     }
 
+    companion object {
+        private val DEAD_HOSTS = Regex("""(?i)letsup|zippyshare|mega(\.nz|\.co|$)""")
+        private val NONCE_ACTION = Regex("""data:\{action:"([0-9a-f]{32})"\}""")
+        private val EMBED_ACTION = Regex("""nonce:[^,]+,action:"([0-9a-f]{32})"""")
+        private const val DEFAULT_NONCE_ACTION = "aa1208d27f29ca340c92c66d1926f13f"
+        private const val DEFAULT_EMBED_ACTION = "2a3505c93b0035d3f455df82bf976b84"
+    }
 }
