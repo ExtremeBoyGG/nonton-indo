@@ -5,10 +5,12 @@ import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.M3u8Helper
+import com.lagradost.cloudstream3.utils.getAndUnpack
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import org.jsoup.nodes.Document
+import java.net.URLDecoder
 
 class Anichin : MainAPI() {
     override var mainUrl = "https://anichin.moe"
@@ -17,6 +19,9 @@ class Anichin : MainAPI() {
     override var lang = "id"
     override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Anime, TvType.AnimeMovie, TvType.TvSeries)
+
+    // Images on anichin.moe are hotlink-protected (403 without a Referer from the site).
+    private val imageHeaders get() = mapOf("Referer" to "$mainUrl/")
 
     override val mainPage = mainPageOf(
         "$mainUrl/" to "Popular Today",
@@ -46,6 +51,7 @@ class Anichin : MainAPI() {
 
             newAnimeSearchResponse(title, href, tvType) {
                 this.posterUrl = poster
+                this.posterHeaders = imageHeaders
                 addSub(epNum)
             }
         }.distinctBy { it.url }
@@ -162,6 +168,7 @@ class Anichin : MainAPI() {
             return newAnimeLoadResponse(title, fullUrl, tvType) {
                 engName = title
                 posterUrl = poster
+                posterHeaders = imageHeaders
                 addEpisodes(DubStatus.Subbed, sortedEpisodes)
                 showStatus = status
                 this.year = year
@@ -172,6 +179,7 @@ class Anichin : MainAPI() {
 
         return newMovieLoadResponse(title, fullUrl, TvType.AnimeMovie, fullUrl) {
             this.posterUrl = poster
+            this.posterHeaders = imageHeaders
             this.plot = synopsis
             this.tags = tags
         }
@@ -303,6 +311,77 @@ class Anichin : MainAPI() {
         } catch (_: Exception) { }
     }
 
+    private suspend fun extractDailymotion(url: String, callback: (ExtractorLink) -> Unit) {
+        try {
+            val id = Regex("""(?:video=|/video/)([a-zA-Z0-9]+)""").find(url)?.groupValues?.getOrNull(1) ?: return
+            val meta = tryParseJson<Map<String, Any?>>(
+                app.get("https://www.dailymotion.com/player/metadata/video/$id").text
+            ) ?: return
+            val qualities = meta["qualities"] as? Map<*, *> ?: return
+            val stream = ((qualities["auto"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("url")?.toString() ?: return
+            M3u8Helper.generateM3u8("Dailymotion", stream, "https://www.dailymotion.com/").forEach(callback)
+        } catch (_: Exception) { }
+    }
+
+    private suspend fun extractOdysee(url: String, callback: (ExtractorLink) -> Unit) {
+        try {
+            // https://odysee.com/$/embed/@channel:0/name:9?signature=..&signature_ts=..
+            val path = URLDecoder.decode(url.substringAfter("/embed/").substringBefore("?"), "UTF-8")
+            val uri = "lbry://" + path.replace(":", "#")
+            val query = url.substringAfter("?", "")
+            fun param(name: String) = Regex("""(?:^|&)$name=([^&]+)""").find(query)?.groupValues?.getOrNull(1)
+            val params = mutableMapOf<String, Any>("uri" to uri, "save_file" to false)
+            param("signature")?.let { params["signature"] = it }
+            param("signature_ts")?.let { params["signature_ts"] = it }
+            val res = tryParseJson<Map<String, Any?>>(
+                app.post(
+                    "https://api.na-backend.odysee.com/api/v1/proxy?m=get",
+                    json = mapOf("jsonrpc" to "2.0", "method" to "get", "params" to params)
+                ).text
+            ) ?: return
+            val stream = (res["result"] as? Map<*, *>)?.get("streaming_url")?.toString() ?: return
+            callback(
+                newExtractorLink("Odysee", "Odysee", stream) {
+                    this.referer = "https://odysee.com/"
+                    this.quality = Regex("""(\d{3,4})p""").find(path)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: Qualities.Unknown.value
+                    this.type = ExtractorLinkType.VIDEO
+                }
+            )
+        } catch (_: Exception) { }
+    }
+
+    private suspend fun extractDtube(url: String, callback: (ExtractorLink) -> Unit) {
+        try {
+            val id = Regex("""[?&]v=([^&]+)""").find(url)?.groupValues?.getOrNull(1) ?: return
+            for (host in listOf("https://nas1.d.tube", "https://nas2.d.tube")) {
+                val master = "$host/videos/$id/master.m3u8"
+                val links = M3u8Helper.generateM3u8("D-Tube", master, "https://play.d.tube/")
+                if (links.isNotEmpty()) {
+                    links.forEach(callback)
+                    return
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
+    // For hosts without an extractor (Streamruby and its changing domains): look for an
+    // m3u8 in the embed page, unpacking eval(p,a,c,k,e,d) scripts when present.
+    private suspend fun extractM3u8FromPage(url: String, callback: (ExtractorLink) -> Unit): Boolean {
+        return try {
+            val html = app.get(url, referer = "$mainUrl/").text
+            val text = if (html.contains("eval(function(p,a,c,k,e,d)")) (getAndUnpack(html) + html) else html
+            val m3u8 = Regex("""https?://[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*""").find(text)?.value ?: return false
+            val host = Regex("""https?://([^/]+)""").find(url)?.groupValues?.getOrNull(1) ?: "Server"
+            val name = if (host.contains("streamruby") || m3u8.contains("streamruby")) "Streamruby" else host
+            val links = M3u8Helper.generateM3u8(name, m3u8, url)
+            links.forEach(callback)
+            links.isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private suspend fun extractUrl(
         url: String,
         data: String,
@@ -324,8 +403,19 @@ class Anichin : MainAPI() {
             fullUrl.contains("playmogo.com") || fullUrl.contains("dood") -> {
                 extractPlaymogo(fullUrl, callback)
             }
+            fullUrl.contains("dailymotion") || fullUrl.contains("nunadrama") -> {
+                extractDailymotion(fullUrl, callback)
+            }
+            fullUrl.contains("odysee.com") -> {
+                extractOdysee(fullUrl, callback)
+            }
+            fullUrl.contains("d.tube") -> {
+                extractDtube(fullUrl, callback)
+            }
             else -> {
-                loadExtractor(fullUrl, data, subtitleCallback, callback)
+                if (!loadExtractor(fullUrl, data, subtitleCallback, callback)) {
+                    extractM3u8FromPage(fullUrl, callback)
+                }
             }
         }
     }
