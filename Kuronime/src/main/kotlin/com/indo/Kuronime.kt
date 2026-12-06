@@ -1,14 +1,35 @@
 package com.indo
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addAniListId
-import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
+import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
+import com.lagradost.cloudstream3.utils.AppUtils.toJson
+import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.Qualities
-import com.lagradost.cloudstream3.utils.loadExtractor
-import com.lagradost.cloudstream3.utils.newExtractorLink
-import java.util.regex.PatternSyntaxException
+import com.lagradost.cloudstream3.utils.M3u8Helper
+import org.jsoup.nodes.Document
+import java.math.BigInteger
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
+import javax.crypto.Cipher
+import javax.crypto.KeyAgreement
+import javax.crypto.Mac
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
+/**
+ * kuronime.sbs is an Inertia.js (Laravel + Svelte) site: every page carries its data as JSON in
+ * `script[data-page=app]`. Episode sources are not in the page; they come from
+ * POST /api/v1/episodes/{slug}/stream, which needs the XSRF cookie from /api/v1/csrf-token and
+ * an ECDH P-256 public key (`k`). The answer is AES-GCM encrypted with a key derived by
+ * HKDF-SHA256 (salt = our public key, info = "kuro-response-v1:stream", AAD = "v1:stream").
+ */
 class Kuronime : MainAPI() {
     override var mainUrl = "https://kuronime.sbs"
     override var name = "Kuronime"
@@ -17,131 +38,146 @@ class Kuronime : MainAPI() {
     override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA)
 
-    // Homepage with paginated new episodes
     override val mainPage = mainPageOf(
-        "$mainUrl/page/" to "New Episodes"
+        "latest" to "Episode Terbaru",
+        "status=ongoing" to "Ongoing",
+        "status=completed" to "Completed",
+        "type=movie" to "Movie",
+        "" to "Daftar Anime",
     )
 
-    private fun episodeToAnimeUrl(url: String): String {
-        val path = url.trimEnd('/').substringAfterLast("/")
-        val withoutPrefix = if (path.startsWith("nonton-")) path.removePrefix("nonton-") else path
-        val slug = try {
-            Regex("-episode-\\d+.*$", RegexOption.IGNORE_CASE).replace(withoutPrefix, "")
-        } catch (e: PatternSyntaxException) {
-            val idx = withoutPrefix.indexOf("-episode-", ignoreCase = true)
-            if (idx != -1) withoutPrefix.substring(0, idx) else withoutPrefix
+    // ---- page data ----
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class InertiaPage(val component: String? = null, val props: Props? = null)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Props(
+        val anime: Any? = null, // a list on archive pages, an object on anime/episode pages
+        val latest: Latest? = null,
+        val episodes: List<EpisodeItem>? = null,
+        val pagination: Pagination? = null,
+    )
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Latest(val all: List<AnimeItem>? = null)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Pagination(val page: Int? = null, val lastPage: Int? = null)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Label(val label: String? = null)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class AnimeItem(
+        val title: String? = null,
+        val href: String? = null,
+        val poster: String? = null,
+        val banner: String? = null,
+        val type: String? = null,
+        val year: Int? = null,
+        val episode: Int? = null,
+        val description: String? = null,
+        val status: String? = null,
+        val score: Double? = null,
+        val trailer: String? = null,
+        val genres: List<Label>? = null,
+    )
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class EpisodeItem(val number: Int? = null, val title: String? = null, val href: String? = null)
+
+    private fun pageData(doc: Document): InertiaPage? =
+        tryParseJson<InertiaPage>(doc.selectFirst("script[data-page=app]")?.data())
+
+    private fun animeList(props: Props?): List<AnimeItem> {
+        val raw = props?.anime as? List<*> ?: return props?.latest?.all.orEmpty()
+        return raw.mapNotNull { tryParseJson<AnimeItem>(it?.toJson()) }
+    }
+
+    private fun animeObject(props: Props?): AnimeItem? =
+        (props?.anime as? Map<*, *>)?.let { tryParseJson<AnimeItem>(it.toJson()) }
+
+    private fun tvType(type: String?) = when (type?.lowercase()) {
+        "movie" -> TvType.AnimeMovie
+        "ova", "special" -> TvType.OVA
+        else -> TvType.Anime
+    }
+
+    private fun AnimeItem.toSearch(): SearchResponse? {
+        val link = href?.let { fixUrl(it) } ?: return null
+        val name = title?.trim()?.ifBlank { null } ?: return null
+        val item = this
+        return newAnimeSearchResponse(name, link, tvType(type)) {
+            posterUrl = item.poster
+            year = item.year
+            addSub(item.episode)
         }
-        return "$mainUrl/anime/$slug/"
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val document = app.get(request.data + page).document
-
-        // Items in bixbox > listupd > excstf > article.bsu
-        val items = document.select("article.bsu").mapNotNull { article ->
-            val bsux = article.selectFirst("div.bsux") ?: return@mapNotNull null
-            val a = bsux.selectFirst("a[href]") ?: return@mapNotNull null
-            val href = a.attr("href").ifBlank { null } ?: return@mapNotNull null
-
-            // Title from div.bsuxtt > h2 (clean title without episode info)
-            val title = bsux.selectFirst("div.bsuxtt h2")?.text()?.trim()
-                ?: return@mapNotNull null
-
-            // Poster from img[itemprop=image] inside div.limit
-            val poster = a.selectFirst("div.limit img[itemprop=image]")?.attr("src")?.ifBlank { null }
-                ?: a.selectFirst("div.limit img")?.attr("src")?.ifBlank { null }
-
-            // Episode number from div.bt > div.ep
-            val epText = a.selectFirst("div.bt div.ep")?.text()?.trim() ?: ""
-            val epNum = Regex("(\\d+)").find(epText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-
-            val animeUrl = episodeToAnimeUrl(href)
-
-            newAnimeSearchResponse(title, animeUrl, TvType.Anime) {
-                this.posterUrl = poster
-                addSub(epNum)
-            }
-        }.distinctBy { it.url }
-
-        return newHomePageResponse(request.name, items)
+        val query = request.data.let { if (it.isBlank()) "" else "?$it" }
+        val url = when {
+            request.data == "latest" -> if (page > 1) "$mainUrl/page/$page" else mainUrl
+            page > 1 -> "$mainUrl/anime/page/$page$query"
+            else -> "$mainUrl/anime$query"
+        }
+        val props = pageData(app.get(url).document)?.props
+        val items = animeList(props).mapNotNull { it.toSearch() }.distinctBy { it.url }
+        val hasNext = props?.pagination?.let { (it.page ?: page) < (it.lastPage ?: 0) } ?: (page == 1)
+        return newHomePageResponse(HomePageList(request.name, items), hasNext)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val document = app.get("$mainUrl/?s=$query").document
-        return document.select("article.bs, article.bsu").mapNotNull { article ->
-            val bsux = article.selectFirst("div.bsx, div.bsux") ?: article
-            val a = bsux.selectFirst("a[href]") ?: return@mapNotNull null
-            val href = a.attr("href").ifBlank { null } ?: return@mapNotNull null
-
-            val title = a.attr("title").trim().ifBlank { null }
-                ?: bsux.selectFirst("div.bsuxtt h2, div.tt h2, h2")?.text()?.trim()?.ifBlank { null }
-                ?: return@mapNotNull null
-
-            val poster = a.selectFirst("img[itemprop=image]")?.let { it.attr("src").ifBlank { it.attr("data-src") } }
-                ?: a.selectFirst("img:not([src*=controls-play])")?.let { it.attr("src").ifBlank { it.attr("data-src") } }
-                ?: a.selectFirst("div.limit img")?.attr("src")?.ifBlank { null }
-
-            val epText = a.selectFirst("div.bt div.ep")?.text()?.trim() ?: ""
-            val epNum = Regex("(\\d+)").find(epText)?.groupValues?.getOrNull(1)?.toIntOrNull()
-
-            val animeUrl = if (href.contains("/anime/")) href else episodeToAnimeUrl(href)
-
-            newAnimeSearchResponse(title, animeUrl, TvType.Anime) {
-                this.posterUrl = poster
-                addSub(epNum)
-            }
-        }.distinctBy { it.url }
+        val q = URLEncoder.encode(query, "UTF-8")
+        return animeList(pageData(app.get("$mainUrl/anime?q=$q").document)?.props)
+            .mapNotNull { it.toSearch() }
     }
 
     override suspend fun load(url: String): LoadResponse {
-        val animeUrl = if (url.contains("/anime/")) url else episodeToAnimeUrl(url)
-        val document = app.get(animeUrl).document
+        var page = pageData(app.get(url).document) ?: throw ErrorLoadingException("No page data")
+        // Episode links (from "Episode Terbaru") open the anime they belong to.
+        if (page.component?.startsWith("episode") == true) {
+            val animeHref = animeObject(page.props)?.href ?: throw ErrorLoadingException("Anime not found")
+            page = pageData(app.get(fixUrl(animeHref)).document) ?: throw ErrorLoadingException("No page data")
+        }
+        val anime = animeObject(page.props) ?: throw ErrorLoadingException("Anime not found")
+        val title = anime.title ?: throw ErrorLoadingException("Title not found")
+        val animeUrl = anime.href?.let { fixUrl(it) } ?: url
 
-        val title = document.selectFirst("h1.entry-title")?.text()?.trim()
-            ?: document.selectFirst("h1")?.text()?.trim()
-            ?: throw ErrorLoadingException("Title not found")
-
-        val cleanTitle = title
-            .replace(Regex("\\s*Subtitle Indonesia.*", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s*Sub\\s*Indo.*", RegexOption.IGNORE_CASE), "")
-            .trim()
-
-        val poster = document.selectFirst("div.ime img, div.thumb img")?.let { img ->
-            img.attr("data-src").ifBlank { null } ?: img.attr("src").ifBlank { null }
-        } ?: document.selectFirst("meta[property=og:image]")?.attr("content")?.ifBlank { null }
-
-        val description = document.selectFirst("div.synp p, div.entry-content p")?.text()?.trim()
-            ?: document.selectFirst("meta[name=description]")?.attr("content")
-
-        val genres = document.select("div.genxed a, a[href*=/genres/]")
-            .map { it.text().trim() }
-            .filter { it.isNotBlank() }
-
-        // Episodes: li elements containing a[href] with /nonton-...-episode-N/ URLs
-        val episodes = document.select("div.bixbox ul li").mapNotNull { li ->
-            val a = li.selectFirst("a[href*=nonton-]") ?: return@mapNotNull null
-            val href = a.attr("href").ifBlank { null } ?: return@mapNotNull null
-            val epText = a.text().trim().ifBlank { null } ?: return@mapNotNull null
-            val epNum = Regex("(\\d+)").find(
-                epText.replace(Regex("Episode\\s*", RegexOption.IGNORE_CASE), "")
-            )?.groupValues?.getOrNull(1)?.toIntOrNull()
-                ?: Regex("episode-(\\d+)", RegexOption.IGNORE_CASE).find(href)
-                    ?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val episodes = page.props?.episodes.orEmpty().mapNotNull { ep ->
+            val href = ep.href ?: return@mapNotNull null
             newEpisode(fixUrl(href)) {
-                this.name = "Episode ${epNum ?: epText}"
-                this.episode = epNum
+                this.name = ep.number?.let { "Episode $it" } ?: ep.title
+                this.episode = ep.number
             }
         }.distinctBy { it.data }.sortedBy { it.episode }
 
-        return newAnimeLoadResponse(cleanTitle, animeUrl, TvType.Anime) {
-            engName = cleanTitle
-            posterUrl = poster
-            backgroundPosterUrl = poster
-            plot = description
-            this.tags = genres.distinct()
+        return newAnimeLoadResponse(title, animeUrl, tvType(anime.type)) {
+            engName = title
+            posterUrl = anime.poster
+            backgroundPosterUrl = anime.banner ?: anime.poster
+            year = anime.year
+            plot = anime.description
+            tags = anime.genres?.mapNotNull { it.label }
+            showStatus = when (anime.status?.lowercase()) {
+                "ongoing" -> ShowStatus.Ongoing
+                "completed" -> ShowStatus.Completed
+                else -> null
+            }
+            anime.score?.let { score = Score.from10(it) }
+            addTrailer(anime.trailer)
             addEpisodes(DubStatus.Subbed, episodes)
         }
     }
+
+    // ---- sources ----
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Envelope(val v: Int? = null, val k: String? = null, val n: String? = null, val c: String? = null)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Stream(val url: String? = null, val isWaiting: Boolean? = null, val reason: String? = null)
 
     override suspend fun loadLinks(
         data: String,
@@ -149,50 +185,87 @@ class Kuronime : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val document = app.get(data).document
-
-        val ogVideo = document.selectFirst("meta[property='og:video:url']")?.attr("content")
-            ?.ifBlank { null }
-        val iframe = document.selectFirst("iframe#iframedc")?.attr("data-src")
-            ?.ifBlank { null }
-        val playerIframe = document.select("iframe[src]").firstOrNull()?.attr("src")?.ifBlank { null }
-
-        val embedUrls = listOfNotNull(ogVideo, iframe, playerIframe).distinct()
-
-        for (url in embedUrls) {
-            val fullUrl = if (url.startsWith("//")) "https:$url" else url
-            loadExtractor(fullUrl, data, subtitleCallback, callback)
-        }
-
-        // Download links
-        document.select("a[href]").forEach { a ->
-            val href = a.attr("href").ifBlank { null } ?: return@forEach
-            when {
-                href.contains("krakenfiles.com") -> {
-                    try {
-                        val kfDoc = app.get(href).document
-                        val videoUrl = kfDoc.selectFirst("source[src*=krakencloud], source[type=video/mp4]")
-                            ?.attr("src")?.ifBlank { null }
-                        if (videoUrl != null) {
-                            callback(newExtractorLink("KrakenFiles", "Download", videoUrl) {
-                                this.quality = Qualities.Unknown.value
-                                this.referer = href
-                            })
-                        }
-                    } catch (_: Exception) { }
-                }
-                href.contains("pixeldrain.com") -> {
-                    val pdId = Regex("pixeldrain\\.com/u/(\\w+)").find(href)?.groupValues?.getOrNull(1)
-                    if (pdId != null) {
-                        callback(newExtractorLink("PixelDrain", "Download", "https://pixeldrain.com/api/file/$pdId") {
-                            this.quality = Qualities.Unknown.value
-                            this.referer = href
-                        })
-                    }
-                }
-            }
-        }
-
+        val slug = data.trimEnd('/').substringAfterLast('/')
+        val url = fetchStream(slug, data)?.url ?: return false
+        M3u8Helper.generateM3u8(name, url, "$mainUrl/").forEach(callback)
         return true
     }
+
+    private suspend fun fetchStream(slug: String, referer: String): Stream? {
+        val tokenRes = app.get(
+            "$mainUrl/api/v1/csrf-token",
+            headers = mapOf("Accept" to "application/json"),
+            referer = referer
+        )
+        val cookies = tokenRes.cookies
+        val xsrf = cookies.entries.firstOrNull { it.key.endsWith("-xsrf") }?.value
+            ?.let { URLDecoder.decode(it, "UTF-8") } ?: return null
+
+        val keyPair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val publicKey = keyPair.public as ECPublicKey
+        val rawPublic = byteArrayOf(4) + publicKey.w.affineX.toFixed(32) + publicKey.w.affineY.toFixed(32)
+
+        val res = app.post(
+            "$mainUrl/api/v1/episodes/$slug/stream",
+            headers = mapOf(
+                "Accept" to "application/json",
+                "X-Requested-With" to "XMLHttpRequest",
+                "X-XSRF-TOKEN" to xsrf,
+                "Origin" to mainUrl,
+            ),
+            referer = referer,
+            cookies = cookies,
+            json = mapOf("k" to rawPublic.b64url())
+        ).text
+        val envelope = tryParseJson<Envelope>(res)
+        val serverKeyText = envelope?.k
+        val nonce = envelope?.n
+        val cipherText = envelope?.c
+        if (envelope?.v != 1 || serverKeyText == null || nonce == null || cipherText == null) {
+            return tryParseJson<Stream>(res)
+        }
+
+        val serverRaw = serverKeyText.unb64url()
+        val serverKey = KeyFactory.getInstance("EC").generatePublic(
+            ECPublicKeySpec(
+                ECPoint(BigInteger(1, serverRaw.copyOfRange(1, 33)), BigInteger(1, serverRaw.copyOfRange(33, 65))),
+                publicKey.params
+            )
+        )
+        val shared = KeyAgreement.getInstance("ECDH").run {
+            init(keyPair.private)
+            doPhase(serverKey, true)
+            generateSecret()
+        }
+        val aesKey = hkdfSha256(shared, salt = rawPublic, info = "kuro-response-v1:stream".toByteArray())
+        val plain = Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(128, nonce.unb64url()))
+            updateAAD("v1:stream".toByteArray())
+            doFinal(cipherText.unb64url())
+        }
+        return tryParseJson<Stream>(String(plain))
+    }
+
+    private fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(salt, "HmacSHA256"))
+        val prk = mac.doFinal(ikm)
+        mac.init(SecretKeySpec(prk, "HmacSHA256"))
+        return mac.doFinal(info + byteArrayOf(1)).copyOf(32)
+    }
+
+    private fun BigInteger.toFixed(size: Int): ByteArray {
+        val bytes = toByteArray()
+        return when {
+            bytes.size == size -> bytes
+            bytes.size > size -> bytes.copyOfRange(bytes.size - size, bytes.size)
+            else -> ByteArray(size - bytes.size) + bytes
+        }
+    }
+
+    private val b64Flags = android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+    private fun ByteArray.b64url(): String = android.util.Base64.encodeToString(this, b64Flags)
+    private fun String.unb64url(): ByteArray = android.util.Base64.decode(this, b64Flags)
 }
