@@ -6,7 +6,9 @@ import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.M3u8Helper
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.newExtractorLink
 import org.jsoup.nodes.Document
 import java.math.BigInteger
 import java.net.URLDecoder
@@ -187,7 +189,14 @@ class Kuronime : MainAPI() {
     ): Boolean {
         val slug = data.trimEnd('/').substringAfterLast('/')
         val url = fetchStream(slug, data)?.url ?: return false
-        M3u8Helper.generateM3u8(name, url, "$mainUrl/").forEach(callback)
+        // The master playlist keeps audio in its own rendition (EXT-X-MEDIA TYPE=AUDIO); splitting it
+        // per variant would leave video-only playlists, so hand the master to the player as is.
+        callback(
+            newExtractorLink(name, "$name VIP", url, ExtractorLinkType.M3U8) {
+                this.referer = "$mainUrl/"
+                this.quality = Qualities.Unknown.value
+            }
+        )
         return true
     }
 
