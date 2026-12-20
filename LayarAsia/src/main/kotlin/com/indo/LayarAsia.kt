@@ -1,6 +1,7 @@
 package com.indo
 
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.M3u8Helper
@@ -17,7 +18,7 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 class LayarAsia : MainAPI() {
-    override var mainUrl = "https://server-1.layar.asia"
+    override var mainUrl = "https://server-2.layar.asia"
     override var name = "LayarAsia"
     override val hasMainPage = true
     override var lang = "id"
@@ -28,6 +29,13 @@ class LayarAsia : MainAPI() {
         "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
         "Referer" to "$mainUrl/"
     )
+
+    // server-1 now redirects to server-2, which sits behind a Cloudflare managed challenge.
+    private val cfKiller = CloudflareKiller()
+
+    // Saved links (history, bookmarks) may still point at an older server-N.layar.asia host.
+    private fun onMainDomain(url: String) =
+        url.replace(Regex("""^https?://(?:[a-z0-9-]+\.)?layar\.asia"""), mainUrl)
 
     override val mainPage = mainPageOf(
         "$mainUrl/" to "Rilisan Terbaru",
@@ -55,7 +63,7 @@ class LayarAsia : MainAPI() {
             }
         }
 
-        val doc = app.get(url, headers = headers).document
+        val doc = app.get(url, headers = headers, interceptor = cfKiller).document
         val items = doc.select("article.bs, .listupd article, .film-item, article").mapNotNull { toSearchResponse(it) }
         return newHomePageResponse(request.name, items)
     }
@@ -63,7 +71,7 @@ class LayarAsia : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         val encoded = java.net.URLEncoder.encode(query.trim(), "UTF-8")
         val url = "$mainUrl/?s=$encoded"
-        val doc = app.get(url, headers = headers).document
+        val doc = app.get(url, headers = headers, interceptor = cfKiller).document
         return doc.select("article.bs, .listupd article, article").mapNotNull { toSearchResponse(it) }
     }
 
@@ -109,7 +117,7 @@ class LayarAsia : MainAPI() {
     }
 
     override suspend fun load(url: String): LoadResponse {
-        var doc = app.get(url, headers = headers).document
+        var doc = app.get(onMainDomain(url), headers = headers, interceptor = cfKiller).document
 
         // If the URL is an episode URL, look for the parent series link
         if (!url.contains("/series/")) {
@@ -121,7 +129,7 @@ class LayarAsia : MainAPI() {
             if (!seriesUrl.isNullOrBlank()) {
                 val fullSeriesUrl = fixUrl(seriesUrl)
                 try {
-                    val sDoc = app.get(fullSeriesUrl, headers = headers).document
+                    val sDoc = app.get(onMainDomain(fullSeriesUrl), headers = headers, interceptor = cfKiller).document
                     if (sDoc.select(".eplister li a, .episodelst li a").isNotEmpty()) {
                         doc = sDoc
                     }
@@ -223,7 +231,7 @@ class LayarAsia : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data, headers = headers).document
+        val doc = app.get(onMainDomain(data), headers = headers, interceptor = cfKiller).document
 
         val iframes = mutableListOf<String>()
 
