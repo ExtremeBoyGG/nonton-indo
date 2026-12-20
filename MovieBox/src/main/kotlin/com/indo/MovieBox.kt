@@ -20,10 +20,28 @@ class MovieBox : MainAPI() {
 
     private var bearerToken: String? = null
 
+    // "rank:<id>" = a curated ranking list from the site's home page.
+    // "filter:<tabId>|<country>|<genre>|<sort>|<year>|<subjectTypes>" = the site's category filter
+    // (tabId 2 = movies, 5 = series). "Latest" sorts by release date; "Drama"/"Anime" genres keep
+    // out the short clips that otherwise flood the newest items. Year "now" = the current year.
     override val mainPage = mainPageOf(
-        "872031290915189720" to "Trending",
-        "4380734070238626200" to "K-Drama: New Release",
-        "6528093688173053896" to "Trending Indonesia"
+        "rank:872031290915189720" to "Trending",
+        "rank:4019055174353407000" to "Baru Ditambahkan",
+        "filter:5|Korea|Drama|Latest|All|2" to "Drakor Terbaru",
+        "filter:5|China|Drama|Latest|All|2" to "Drachin Terbaru",
+        "filter:5|Indonesia|Drama|Latest|All|2" to "Series Indonesia Terbaru",
+        "filter:5|United States|Drama|Latest|All|1,2" to "Western Terbaru",
+        "filter:5|All|Anime|Latest|All|1,2" to "Anime Terbaru",
+        "filter:2|All|All|Hottest|now|1" to "Film Populer Tahun Ini",
+        "filter:2|Indonesia|All|Hottest|All|1" to "Film Indonesia",
+        "rank:4380734070238626200" to "K-Drama: New Release",
+        "rank:5283462032510044280" to "Trending Drama Indonesia",
+        "rank:6528093688173053896" to "Trending Film Indonesia",
+        "rank:1164329479448281992" to "Thai Drama",
+        "rank:4133256925603588432" to "Japanese Drama",
+        "rank:8617025562613270856" to "Animeverse",
+        "rank:5549742004948601072" to "Dubbing Indonesia",
+        "rank:5848753831881965888" to "Horor Indonesia",
     )
 
     private val baseHeaders = mapOf(
@@ -105,7 +123,7 @@ class MovieBox : MainAPI() {
     private fun toSubjectList(raw: String): List<Map<String, Any?>> {
         val root = tryParseJson<Map<String, Any?>>(raw) ?: return emptyList()
         val data = root["data"] as? Map<*, *> ?: return emptyList()
-        val list = data["subjectList"] as? List<*> ?: return emptyList()
+        val list = (data["subjectList"] ?: data["items"]) as? List<*> ?: return emptyList()
         return list.mapNotNull { it as? Map<String, Any?> }
     }
 
@@ -134,9 +152,20 @@ class MovieBox : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val rankingId = request.data
-        val raw = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=12")
-        val items = toSubjectList(raw)
+        val subjects = if (request.data.startsWith("filter:")) {
+            val f = request.data.removePrefix("filter:").split("|")
+            val (tabId, country, genre, sort, yearRaw) = f
+            val types = f.getOrElse(5) { "1,2" }
+            val year = if (yearRaw == "now") java.util.Calendar.getInstance().get(java.util.Calendar.YEAR).toString() else yearRaw
+            val allowed = types.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+            val body = """{"tabId":$tabId,"classify":"All","country":"$country","genre":"$genre","sort":"$sort","year":"$year","page":$page,"perPage":24}"""
+            toSubjectList(apiPost("/wefeed-h5api-bff/subject/filter", body))
+                .filter { toInt(it["subjectType"]) in allowed }
+        } else {
+            val rankingId = request.data.removePrefix("rank:")
+            toSubjectList(apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=12"))
+        }
+        val items = subjects
             .mapNotNull { toSearchResponseFromSubject(it) }
             .distinctBy { it.url }
 
@@ -177,8 +206,8 @@ class MovieBox : MainAPI() {
             }
         }
 
-        val pools = mainPage.flatMap { (_, id) ->
-            val r = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$id&page=1&perPage=20")
+        val pools = mainPage.filter { it.data.startsWith("rank:") }.flatMap { page ->
+            val r = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=${page.data.removePrefix("rank:")}&page=1&perPage=20")
             toSubjectList(r)
         }
 
