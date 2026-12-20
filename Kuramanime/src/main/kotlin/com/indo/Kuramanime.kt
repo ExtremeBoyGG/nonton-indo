@@ -1,6 +1,7 @@
 package com.indo
 
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import org.jsoup.Jsoup
 import com.lagradost.cloudstream3.utils.Qualities
@@ -8,7 +9,7 @@ import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 
 class Kuramanime : MainAPI() {
-    override var mainUrl = "https://v20.kuramanime.ing"
+    override var mainUrl = "https://v21.kuramanime.bet"
     override var name = "Kuramanime"
     override val hasMainPage = true
     override var lang = "id"
@@ -16,6 +17,12 @@ class Kuramanime : MainAPI() {
     override val supportedTypes = setOf(TvType.Anime)
 
     private val authValue = "kJuHHkaqcBFXiGMHQf6bJw8YAyDcwGD8Ur"
+
+    // The site hops domains (v20.kuramanime.ing -> v21.kuramanime.bet). Saved links keep the old
+    // host, and the old host answers the source POST with a redirect that drops the request, so
+    // always talk to the current domain.
+    private fun onMainDomain(url: String) =
+        url.replace(Regex("""^https?://[^/]*kuramanime[^/]*"""), mainUrl)
 
     // Each section has its own paginated URL
     override val mainPage = mainPageOf(
@@ -87,7 +94,7 @@ class Kuramanime : MainAPI() {
 
     override suspend fun load(url: String): LoadResponse {
         // Strip episode path if present
-        val animeUrl = url.replace(Regex("/episode/.*$"), "")
+        val animeUrl = onMainDomain(url).replace(Regex("/episode/.*$"), "")
         val doc = app.get(animeUrl).document
 
         // Title: inside anime__details__title h3
@@ -160,6 +167,7 @@ class Kuramanime : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         var found = false
+        val data = onMainDomain(data)
         val res = app.get(data, headers = defaultHeaders)
         val cookies = res.cookies
         val doc = res.document
@@ -190,7 +198,11 @@ class Kuramanime : MainAPI() {
                             "X-Request-Index" to "0"
                         ),
                         cookies = cookies
-                    ).text.trim()
+                    ).text.trim().let { body ->
+                        // Now {"token":"..."}; it used to be the bare token.
+                        if (body.startsWith("{")) tryParseJson<Map<String, Any?>>(body)?.get("token")?.toString().orEmpty()
+                        else body
+                    }
 
                     if (token.isNotBlank()) {
                         val postDoc = app.post(
