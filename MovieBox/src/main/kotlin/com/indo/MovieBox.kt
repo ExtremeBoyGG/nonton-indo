@@ -11,6 +11,7 @@ import java.security.MessageDigest
 class MovieBox : MainAPI() {
     override var mainUrl = "https://themoviebox.org"
     private val apiBase = "https://h5-api.aoneroom.com"
+    private val playApiBase = "https://h5.aoneroom.com"
 
     override var name = "MovieBox"
     override val hasMainPage = true
@@ -217,12 +218,28 @@ class MovieBox : MainAPI() {
             .mapNotNull { toSearchResponseFromSubject(it) }
     }
 
+    private suspend fun fetchDetailData(detailPath: String): Map<*, *>? {
+        try {
+            val raw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
+            val data = tryParseJson<Map<String, Any?>>(raw)?.get("data") as? Map<*, *>
+            if (data != null && data["subject"] is Map<*, *>) return data
+        } catch (_: Exception) {}
+
+        return try {
+            val fallbackRaw = app.get(
+                "$playApiBase/wefeed-h5-bff/web/subject/detail?detailPath=$detailPath",
+                headers = baseHeaders + mapOf("Referer" to "https://123movienow.cc/")
+            ).text
+            val fallbackData = tryParseJson<Map<String, Any?>>(fallbackRaw)?.get("data") as? Map<*, *>
+            if (fallbackData != null && fallbackData["subject"] is Map<*, *>) fallbackData else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override suspend fun load(url: String): LoadResponse {
         val detailPath = detailPathFromUrl(url)
-        val raw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
-
-        val root = tryParseJson<Map<String, Any?>>(raw) ?: throw ErrorLoadingException("Invalid detail response")
-        val data = root["data"] as? Map<*, *> ?: throw ErrorLoadingException("Missing data")
+        val data = fetchDetailData(detailPath) ?: throw ErrorLoadingException("Missing data")
         val subject = data["subject"] as? Map<*, *> ?: throw ErrorLoadingException("Missing subject")
         val resource = data["resource"] as? Map<*, *>
 
@@ -301,9 +318,7 @@ class MovieBox : MainAPI() {
         var se = Regex("[?&](?:se|detailSe)=(\\d+)").find(data)?.groupValues?.getOrNull(1) ?: "0"
         var ep = Regex("[?&](?:ep|detailEp)=(\\d+)").find(data)?.groupValues?.getOrNull(1) ?: "0"
 
-        val detRaw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
-        val detRoot = tryParseJson<Map<String, Any?>>(detRaw)
-        val detData = detRoot?.get("data") as? Map<*, *>
+        val detData = fetchDetailData(detailPath)
         val detSubject = detData?.get("subject") as? Map<*, *>
         val detResource = detData?.get("resource") as? Map<*, *>
 
@@ -328,6 +343,7 @@ class MovieBox : MainAPI() {
         }
 
         var found = false
+        val seenSubs = mutableSetOf<String>()
 
         for (dub in allDubs) {
             val dubId = dub["subjectId"]?.toString() ?: continue
@@ -350,10 +366,14 @@ class MovieBox : MainAPI() {
                     "Referer" to spaReferer
                 )
 
-                val playRaw = app.get(
-                    "$apiBase/wefeed-h5api-bff/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detailPath=$detailPath&streamSignType=0",
-                    headers = headers
-                ).text
+                val playRaw = try {
+                    app.get(
+                        "$playApiBase/wefeed-h5-bff/web/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detail_path=$detailPath",
+                        headers = headers
+                    ).text
+                } catch (_: Exception) {
+                    continue
+                }
 
                 val playRoot = tryParseJson<Map<String, Any?>>(playRaw) ?: continue
                 val playData = playRoot["data"] as? Map<*, *> ?: continue
@@ -366,10 +386,10 @@ class MovieBox : MainAPI() {
                 val all = streams + hls + dash
                 if (all.isEmpty()) continue
 
+                var dubFound = false
                 all.forEach { item ->
                     val u = item["url"]?.toString()?.takeIf { it.startsWith("http") } ?: return@forEach
                     val res = item["resolutions"]?.toString()
-                    val streamId = item["id"]?.toString()?.takeIf { it.isNotBlank() }
 
                     val label = if (dubs.isNotEmpty()) "$dubName ${res ?: "Auto"}" else "${res ?: "Auto"}"
 
@@ -386,10 +406,14 @@ class MovieBox : MainAPI() {
                         this.referer = "https://123movienow.cc/"
                     })
                     found = true
+                    dubFound = true
+                }
 
-                    if (streamId != null) {
+                val captionStreamId = all.firstNotNullOfOrNull { it["id"]?.toString()?.takeIf { id -> id.isNotBlank() } }
+                if (dubFound && captionStreamId != null) {
+                    try {
                         val capRaw = app.get(
-                            "$apiBase/wefeed-h5api-bff/subject/caption?format=MP4&id=$streamId&subjectId=$dubId&detailPath=$detailPath",
+                            "$playApiBase/wefeed-h5-bff/web/subject/caption?format=MP4&id=$captionStreamId&subjectId=$dubId&detail_path=$detailPath",
                             headers = headers
                         ).text
                         val capRoot = tryParseJson<Map<String, Any?>>(capRaw)
@@ -399,12 +423,14 @@ class MovieBox : MainAPI() {
                             val capMap = cap as? Map<*, *> ?: return@forEach
                             val capUrl = capMap["url"]?.toString()?.takeIf { it.isNotBlank() } ?: return@forEach
                             val capLang = capMap["lanName"]?.toString() ?: capMap["lan"]?.toString() ?: "Unknown"
-                            subtitleCallback(SubtitleFile(capLang, capUrl))
+                            if (seenSubs.add(capUrl)) {
+                                subtitleCallback(SubtitleFile(capLang, capUrl))
+                            }
                         }
-                    }
+                    } catch (_: Exception) {}
                 }
 
-                if (found) break
+                if (dubFound) break
             }
         }
 
