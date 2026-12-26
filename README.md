@@ -72,6 +72,7 @@ https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
 | Plugin | Situs | Status |
 |---|---|---|
 | <img src="https://www.google.com/s2/favicons?domain=anime-indo.lol&sz=16" width="16" height="16"> AnimeIndo | anime-indo.lol | ✅ Stable |
+| <img src="https://www.google.com/s2/favicons?domain=animexin.dev&sz=16" width="16" height="16"> AnimeXin | animexin.dev | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=anichin.moe&sz=16" width="16" height="16"> Anichin | anichin.moe | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=ca3d.site&sz=16" width="16" height="16"> CA3D | ca3d.site | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=donghive.vip&sz=16" width="16" height="16"> Donghub | donghive.vip | ✅ Stable |
@@ -90,6 +91,8 @@ https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
 |---|---|---|
 | <img src="https://www.google.com/s2/favicons?domain=arrowtv.net&sz=16" width="16" height="16"> ArrowTV | arrowtv.net | ⚠️ Development |
 | <img src="https://www.google.com/s2/favicons?domain=blurayufr.site&sz=16" width="16" height="16"> BlurayUFR | blurayufr.site | ✅ Stable |
+| <img src="https://www.google.com/s2/favicons?domain=cgvindo.bond&sz=16" width="16" height="16"> CGVindo | cgvindo.bond | ✅ Stable |
+| <img src="https://www.google.com/s2/favicons?domain=vidhide.org&sz=16" width="16" height="16"> Dutafilm | 178.62.39.119 | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=gfymultimedx.online&sz=16" width="16" height="16"> GfyMultimedx | gfymultimedx.online | ⚠️ Butuh Akun OTP |
 | <img src="https://www.google.com/s2/favicons?domain=z3.idlixku.com&sz=16" width="16" height="16"> Idlix | z3.idlixku.com | ⚠️ Development |
 | <img src="https://www.google.com/s2/favicons?domain=server-1.layar.asia&sz=16" width="16" height="16"> LayarAsia | server-1.layar.asia | ✅ Stable |
