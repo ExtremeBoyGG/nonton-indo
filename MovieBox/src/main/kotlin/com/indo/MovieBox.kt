@@ -14,8 +14,15 @@ import java.util.Locale
 
 class MovieBox : MainAPI() {
     override var mainUrl = "https://themoviebox.org"
-    private val playApiBase = "https://h5.aoneroom.com"
-    private val playRefererHost = "https://123movienow.cc"
+    private val playApiHosts = listOf(
+        "https://h5.aoneroom.com",
+        "https://moviebox.biz"
+    )
+    private val playRefererHosts = listOf(
+        "https://123movienow.cc",
+        "https://lok-lok.cc"
+    )
+    private val streamRefererHost = "https://123movienow.cc"
     private val mirrorHosts = listOf(
         "https://h5-api.aoneroom.com",
         "https://movieboxonline.net",
@@ -310,15 +317,19 @@ class MovieBox : MainAPI() {
             val data = tryParseJson<Map<String, Any?>>(raw)?.get("data") as? Map<*, *>
             if (data != null && data["subject"] is Map<*, *>) return data
         }
-        return runCatching {
-            val fallbackRaw = app.get(
-                "$playApiBase/wefeed-h5-bff/web/subject/detail?detailPath=$detailPath",
-                headers = baseHeaders + mapOf("Referer" to "$playRefererHost/"),
-                timeout = 20L
-            ).text
-            val fallbackData = tryParseJson<Map<String, Any?>>(fallbackRaw)?.get("data") as? Map<*, *>
-            if (fallbackData != null && fallbackData["subject"] is Map<*, *>) fallbackData else null
-        }.getOrNull()
+        for (playHost in playApiHosts) {
+            val fallbackData = runCatching {
+                val fallbackRaw = app.get(
+                    "$playHost/wefeed-h5-bff/web/subject/detail?detailPath=$detailPath",
+                    headers = baseHeaders + mapOf("Referer" to "$streamRefererHost/"),
+                    referer = "$streamRefererHost/",
+                    timeout = 20L
+                ).text
+                tryParseJson<Map<String, Any?>>(fallbackRaw)?.get("data") as? Map<*, *>
+            }.getOrNull()
+            if (fallbackData != null && fallbackData["subject"] is Map<*, *>) return fallbackData
+        }
+        return null
     }
 
     override suspend fun load(url: String): LoadResponse {
@@ -511,7 +522,10 @@ class MovieBox : MainAPI() {
                 allDubs.filter { isOriginal(it) }.take(1) +
                 allDubs.filter { isEnglish(it) && !isOriginal(it) }.take(1)
             ).distinctBy { it["subjectId"]?.toString() }
-        val selectedDubs = prioritized.ifEmpty { allDubs.take(1) }
+        val selectedDubs = (
+            prioritized.ifEmpty { allDubs.take(1) } +
+                listOf(mapOf<String, Any?>("subjectId" to subjectId, "lanName" to "Original"))
+            ).distinctBy { it["subjectId"]?.toString() }
 
         var found = false
         val seenStreams = mutableSetOf<String>()
@@ -535,6 +549,8 @@ class MovieBox : MainAPI() {
             var dubFound = false
             var captionStreamId: String? = null
             var captionHeaders: Map<String, String>? = null
+            var captionReferer: String? = null
+            var captionApiHost: String? = null
             var captionFromWebApi = false
             var inlineCaptionsAdded = false
 
@@ -564,7 +580,9 @@ class MovieBox : MainAPI() {
                 items: List<Pair<Map<*, *>, ExtractorLinkType>>,
                 sourceHeaders: Map<String, String>,
                 linkRefererHost: String,
-                fromWebApi: Boolean
+                fromWebApi: Boolean,
+                sourceApiHost: String? = null,
+                sourceReferer: String? = null
             ): Boolean {
                 var added = false
                 val streamHeaders = mapOf(
@@ -629,6 +647,8 @@ class MovieBox : MainAPI() {
                     if (captionStreamId == null && streamId != null) {
                         captionStreamId = streamId
                         captionHeaders = sourceHeaders
+                        captionReferer = sourceReferer
+                        captionApiHost = sourceApiHost
                         captionFromWebApi = fromWebApi
                     }
                 }
@@ -636,33 +656,50 @@ class MovieBox : MainAPI() {
             }
 
             for ((curSe, curEp) in tryConfigs) {
-                // 1) Utama (upstream #31): h5.aoneroom.com/wefeed-h5-bff/web/subject/play
-                //    dengan Referer 123movienow.cc -> membuka penuh 360p/480p/1080p MP4 (HTTP 206)!
-                val webSpaRef = "$playRefererHost/spa/videoPlayPage/movies/$detailPath?id=$dubId&type=/movie/detail&detailSe=$curSe&detailEp=$curEp&lang=en"
-                val webHeaders = mapOf(
-                    "Accept" to "application/json",
-                    "User-Agent" to USER_AGENT,
-                    "X-Client-Info" to "{\"timezone\":\"Asia/Jakarta\"}",
-                    "X-Request-Lang" to "en",
-                    "Referer" to webSpaRef
-                )
-                val webPlayRaw = runCatching {
-                    app.get(
-                        "$playApiBase/wefeed-h5-bff/web/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detail_path=$detailPath",
-                        headers = webHeaders,
-                        timeout = 20L
-                    ).text
-                }.getOrDefault("")
-                val webPlayData = (tryParseJson<Map<String, Any?>>(webPlayRaw)?.get("data") as? Map<*, *>)
-                if (webPlayData != null && (webPlayData["hasResource"] as? Boolean == true)) {
-                    val streams = (webPlayData["streams"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
-                        .map { it to ExtractorLinkType.VIDEO }
-                    val hls = (webPlayData["hls"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
-                        .map { it to ExtractorLinkType.M3U8 }
-                    val dash = (webPlayData["dash"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
-                        .map { it to ExtractorLinkType.DASH }
-                    val allWeb = streams + hls + dash
-                    if (allWeb.isNotEmpty()) emitItems(allWeb, webHeaders, playRefererHost, fromWebApi = true)
+                // 1) Utama: /wefeed-h5-bff/web/subject/play via h5.aoneroom.com -> moviebox.biz
+                //    dengan Referer SPA eksplisit (123movienow.cc -> lok-lok.cc).
+                //    Tanpa path /spa/videoPlayPage/... yang tepat API menjawab hasResource=false!
+                for (playHost in playApiHosts) {
+                    for (refHost in playRefererHosts) {
+                        val webSpaRef = "$refHost/spa/videoPlayPage/movies/$detailPath?id=$dubId&type=/movie/detail&detailSe=$curSe&detailEp=$curEp&lang=en"
+                        val webHeaders = mapOf(
+                            "Accept" to "application/json",
+                            "User-Agent" to USER_AGENT,
+                            "X-Client-Info" to "{\"timezone\":\"Asia/Jakarta\"}",
+                            "X-Request-Lang" to "en",
+                            "Referer" to webSpaRef
+                        )
+                        val webPlayRaw = runCatching {
+                            app.get(
+                                "$playHost/wefeed-h5-bff/web/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detail_path=$detailPath",
+                                headers = webHeaders,
+                                referer = webSpaRef,
+                                timeout = 20L
+                            ).text
+                        }.getOrDefault("")
+                        val webPlayData = (tryParseJson<Map<String, Any?>>(webPlayRaw)?.get("data") as? Map<*, *>)
+                        if (webPlayData != null) {
+                            val streams = (webPlayData["streams"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                                .map { it to ExtractorLinkType.VIDEO }
+                            val hls = (webPlayData["hls"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                                .map { it to ExtractorLinkType.M3U8 }
+                            val dash = (webPlayData["dash"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                                .map { it to ExtractorLinkType.DASH }
+                            val allWeb = streams + hls + dash
+                            if (allWeb.isNotEmpty()) {
+                                emitItems(
+                                    allWeb,
+                                    webHeaders,
+                                    streamRefererHost,
+                                    fromWebApi = true,
+                                    sourceApiHost = playHost,
+                                    sourceReferer = webSpaRef
+                                )
+                            }
+                        }
+                        if (dubFound) break
+                    }
+                    if (dubFound) break
                 }
 
                 // 2) Cadangan: 4 mirror /wefeed-h5api-bff/subject/download bila jalur web kosong
@@ -688,7 +725,7 @@ class MovieBox : MainAPI() {
                     if (dlData != null) {
                         val downloads = (dlData["downloads"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                             .map { it to ExtractorLinkType.VIDEO }
-                        if (downloads.isNotEmpty()) emitItems(downloads, headers, mainUrl, fromWebApi = false)
+                        if (downloads.isNotEmpty()) emitItems(downloads, headers, streamRefererHost, fromWebApi = false)
                         val inlineCaps = (dlData["captions"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                         if (inlineCaps.isNotEmpty()) emitCaptions(inlineCaps)
                     }
@@ -701,11 +738,20 @@ class MovieBox : MainAPI() {
             if (dubFound && !inlineCaptionsAdded && capStreamId != null) {
                 try {
                     val capRaw = if (captionFromWebApi) {
-                        app.get(
-                            "$playApiBase/wefeed-h5-bff/web/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detail_path=$detailPath",
-                            headers = captionHeaders ?: baseHeaders,
-                            timeout = 15L
-                        ).text
+                        val capHosts = listOfNotNull(captionApiHost) + playApiHosts.filterNot { it == captionApiHost }
+                        var got = ""
+                        for (cHost in capHosts) {
+                            got = runCatching {
+                                app.get(
+                                    "$cHost/wefeed-h5-bff/web/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detail_path=$detailPath",
+                                    headers = captionHeaders ?: baseHeaders,
+                                    referer = captionReferer,
+                                    timeout = 15L
+                                ).text
+                            }.getOrDefault("")
+                            if (got.contains("\"captions\"")) break
+                        }
+                        got
                     } else {
                         fetchWithFallback(
                             "/wefeed-h5api-bff/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detailPath=$detailPath",
