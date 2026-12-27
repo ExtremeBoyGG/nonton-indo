@@ -13,7 +13,7 @@ import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 
 class Otakudesu : MainAPI() {
-    override var mainUrl = "https://otakudesu.blog"
+    override var mainUrl = "https://otakudesu.host"
     override var name = "Otakudesu"
     override val hasMainPage = true
     override var lang = "id"

@@ -13,7 +13,7 @@ import org.jsoup.nodes.Element
 import java.net.URLDecoder
 
 class Sokuja : MainAPI() {
-    override var mainUrl = "https://x6.sokuja.uk"
+    override var mainUrl = "https://x7.sokuja.uk"
     override var name = "Sokuja"
     override val hasMainPage = true
     override var lang = "id"

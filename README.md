@@ -39,7 +39,7 @@
 
 | Plugin | Situs | Status |
 |---|---|---|
-| <img src=".github/assets/icons/Anichin.webp" width="20" height="20"> Anichin | [anichin.my](https://anichin.my) | ✅ Stable |
+| <img src=".github/assets/icons/Anichin.webp" width="20" height="20"> Anichin | [anichin.moe](https://anichin.moe) | ✅ Stable |
 | <img src=".github/assets/icons/Animasu.png" width="20" height="20"> Animasu | [animasuid.com](https://animasuid.com) | ✅ Stable |
 | <img src=".github/assets/icons/AnimeIndo.png" width="20" height="20"> AnimeIndo | [anime-indo.lol](https://anime-indo.lol) | ✅ Stable |
 | <img src=".github/assets/icons/AnimeXin.png" width="20" height="20"> AnimeXin | [animexin.dev](https://animexin.dev) | ✅ Stable |
@@ -83,20 +83,20 @@
 | <img src=".github/assets/icons/LayarWarna21.png" width="20" height="20"> LayarWarna21 | [layarwarna21.se](https://layarwarna21.se) | ✅ Stable |
 | <img src=".github/assets/icons/LK21.png" width="20" height="20"> LK21 | [tv1.nontondrama.vip](https://tv1.nontondrama.vip) / [tv13.lk21official.cc](https://tv13.lk21official.cc) | ✅ Stable |
 | <img src=".github/assets/icons/MovieBox.png" width="20" height="20"> MovieBox | [themoviebox.org](https://themoviebox.org) | ✅ Stable |
-| <img src=".github/assets/icons/Ngefilm.png" width="20" height="20"> Ngefilm | [new39.ngefilm.site](https://new39.ngefilm.site) | ✅ Stable |
+| <img src=".github/assets/icons/Ngefilm.png" width="20" height="20"> Ngefilm | [new40.ngefilm.site](https://new40.ngefilm.site) | ✅ Stable |
 | <img src=".github/assets/icons/Nimegami.png" width="20" height="20"> Nimegami | [nimegami.id](https://nimegami.id) | ✅ Stable |
 | <img src=".github/assets/icons/Nomat.png" width="20" height="20"> Nomat | [nomat.world](https://nomat.world) | ✅ Stable |
 | <img src=".github/assets/icons/NontonDramaBlog.jpg" width="20" height="20"> NontonDramaBlog | [nontondrama.blog](https://nontondrama.blog) | ✅ Stable |
 | <img src=".github/assets/icons/Oploverz.png" width="20" height="20"> Oploverz | [oploverz.ch](https://oploverz.ch) | ✅ Stable |
-| <img src=".github/assets/icons/Oppadrama.png" width="20" height="20"> Oppadrama | [oppadrama.io](https://oppadrama.io) | ✅ Stable |
-| <img src=".github/assets/icons/Otakudesu.png" width="20" height="20"> Otakudesu | [otakudesu.blog](https://otakudesu.blog) | ✅ Stable |
+| <img src=".github/assets/icons/Oppadrama.png" width="20" height="20"> Oppadrama | [v3.oppadrama.cc](https://v3.oppadrama.cc) | ✅ Stable |
+| <img src=".github/assets/icons/Otakudesu.png" width="20" height="20"> Otakudesu | [otakudesu.host](https://otakudesu.host) | ✅ Stable |
 | <img src=".github/assets/icons/PencuriMovie.ico" width="20" height="20"> PencuriMovie | [pencurimovie.cfd](https://pencurimovie.cfd) | ✅ Stable |
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.icu](https://pusatmovie21.icu) | ✅ Stable |
 | <img src=".github/assets/icons/Rebahin.png" width="20" height="20"> Rebahin | [rebahin21.stream](https://rebahin21.stream) | ✅ Stable |
 | <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.baby](https://sarangfilm.baby) | ✅ Stable |
-| <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new13.savefilm21info.com](https://new13.savefilm21info.com) | ✅ Stable |
-| <img src=".github/assets/icons/Sokuja.png" width="20" height="20"> Sokuja | [x6.sokuja.uk](https://x6.sokuja.uk) | ✅ Stable |
+| <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new14.savefilm21info.com](https://new14.savefilm21info.com) | ✅ Stable |
+| <img src=".github/assets/icons/Sokuja.png" width="20" height="20"> Sokuja | [x7.sokuja.uk](https://x7.sokuja.uk) | ✅ Stable |
 | <img src=".github/assets/icons/Terbit21.png" width="20" height="20"> Terbit21 | [terbit21official.onl](https://terbit21official.onl) | ✅ Stable |
 | <img src=".github/assets/icons/TokusatsuIndo.png" width="20" height="20"> TokusatsuIndo | [www.tokusatsuindo.com](https://www.tokusatsuindo.com) | ✅ Stable |
 | <img src=".github/assets/icons/WgFilm21.webp" width="20" height="20"> WgFilm21 | [alternatif5.wgfilm21.net](https://alternatif5.wgfilm21.net) | ✅ Stable |

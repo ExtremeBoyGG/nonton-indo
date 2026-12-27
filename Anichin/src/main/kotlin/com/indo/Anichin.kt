@@ -13,11 +13,11 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import java.net.URLEncoder
 
-// Anichin (anichin.my, WordPress AnimeStream).
+// Anichin (anichin.moe, WordPress AnimeStream).
 // Fansub donghua subtitle Indonesia. Dropdown server memakai Base64 iframe
 // (OK.ru, Dailymotion, Rumble, Morencius packed HLS, play.d.tube).
 class Anichin : MainAPI() {
-    override var mainUrl = "https://anichin.my"
+    override var mainUrl = "https://anichin.moe"
     override var name = "Anichin"
     override val hasMainPage = true
     override var lang = "id"
@@ -39,10 +39,10 @@ class Anichin : MainAPI() {
 
     override val mainPage = mainPageOf(
         "" to "Rilisan Terbaru",
-        "series/?status=ongoing&order=update" to "Donghua Ongoing",
-        "series/?status=completed&order=update" to "Donghua Tamat",
-        "series/?type=movie&order=update" to "Donghua Movie",
-        "series/?order=popular" to "Donghua Populer"
+        "anime/?status=ongoing&order=update" to "Donghua Ongoing",
+        "anime/?status=completed&order=update" to "Donghua Tamat",
+        "anime/?type=movie&order=update" to "Donghua Movie",
+        "anime/?order=popular" to "Donghua Populer"
     )
 
     private fun cleanTitle(raw: String): String = raw
@@ -116,10 +116,11 @@ class Anichin : MainAPI() {
         var targetUrl = originalUrl
         var doc = app.get(targetUrl, headers = headers, timeout = 20L).document
 
-        // Jika dibuka dari tautan episode beranda, pindah ke halaman /series/<slug>/
+        // Jika dibuka dari tautan episode beranda, pindah ke halaman seri
         if (!targetUrl.contains("/series/")) {
-            val seriesLink = doc.selectFirst("a[href*='/series/']")?.attr("href")?.let { fixUrlNull(it) }
-            if (seriesLink != null && !seriesLink.endsWith("/series/")) {
+            val seriesLink = doc.selectFirst("a[href*='/series/'], .allc a[href], .nvs.nvsc a[href]")
+                ?.attr("href")?.let { fixUrlNull(it) }
+            if (seriesLink != null && !seriesLink.endsWith("/series/") && !seriesLink.endsWith("/anime/")) {
                 targetUrl = seriesLink
                 doc = app.get(targetUrl, headers = headers, timeout = 20L).document
             }

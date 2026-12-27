@@ -18,7 +18,7 @@ import org.jsoup.nodes.Element
 // Oppadrama runs a Themesia-style WordPress theme (same family as LayarAsia and Anichin):
 // /series/ listing pages, article.bs cards, .eplister episode lists and a mirror <select>.
 class Oppadrama : MainAPI() {
-    override var mainUrl = "https://oppadrama.io"
+    override var mainUrl = "https://v3.oppadrama.cc"
     override var name = "Oppadrama"
     override val hasMainPage = true
     override var lang = "id"

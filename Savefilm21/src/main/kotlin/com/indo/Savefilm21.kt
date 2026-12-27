@@ -18,10 +18,10 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import java.net.URLEncoder
 
-// Savefilm21 (new13.savefilm21info.com, tema Muvipro WordPress).
+// Savefilm21 (new14.savefilm21info.com, tema Muvipro WordPress).
 // Server pemutar tersedia lewat tab ?player=1/2/3 (morencius packed HLS, Abyss/HydraX).
 class Savefilm21 : MainAPI() {
-    override var mainUrl = "https://new13.savefilm21info.com"
+    override var mainUrl = "https://new14.savefilm21info.com"
     override var name = "Savefilm21"
     override val hasMainPage = true
     override var lang = "id"

@@ -19,7 +19,7 @@ import org.jsoup.nodes.Element
 
 // Ngefilm21 runs the Muvipro WordPress theme (same family as BlurayUFR and LK21).
 class Ngefilm : MainAPI() {
-    override var mainUrl = "https://new39.ngefilm.site"
+    override var mainUrl = "https://new40.ngefilm.site"
     override var name = "Ngefilm"
     override val hasMainPage = true
     override var lang = "id"
@@ -40,12 +40,12 @@ class Ngefilm : MainAPI() {
     // challenge, lempar error jujur — jangan kembalikan halaman verifikasi
     // seolah detail/katalog (judul palsu "Ngefilm").
     private suspend fun getDocument(url: String): Document {
-        var res = app.get(url, headers = headers, interceptor = cfKiller, timeout = 25L)
+        var res = app.get(url, headers = headers, interceptor = cfKiller, timeout = 15L)
         var doc = res.document
         var attempt = 1
-        while (attempt < 3 && isChallengePage(doc)) {
-            delay(1_500L * attempt)
-            res = app.get(url, headers = headers, interceptor = cfKiller, timeout = 25L)
+        while (attempt < 2 && isChallengePage(doc)) {
+            delay(1_200L * attempt)
+            res = app.get(url, headers = headers, interceptor = cfKiller, timeout = 15L)
             doc = res.document
             attempt++
         }
