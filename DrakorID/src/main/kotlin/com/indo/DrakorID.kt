@@ -22,7 +22,7 @@ import java.net.URLEncoder
 // Halaman episode menyediakan dropdown <select class="mirror"> berisi iframe base64
 // (terutama drakorid.store berbasis Abyss/HydraX dan mirror embedorigin.cc).
 class DrakorID : MainAPI() {
-    override var mainUrl = "https://drakorid.cam"
+    override var mainUrl = "https://drakorid.bar"
     override var name = "DrakorID Biru"
     override val hasMainPage = true
     override var lang = "id"
@@ -128,7 +128,7 @@ class DrakorID : MainAPI() {
     private fun toSearchResponse(element: Element): SearchResponse? {
         val linkEl = element.selectFirst("a[href]") ?: return null
         val href = fixUrlNull(linkEl.attr("href")) ?: return null
-        if (!href.startsWith(mainUrl)) return null
+        if (!href.contains("drakorid", ignoreCase = true)) return null
         val rawTitle = linkEl.attr("title").trim().ifBlank { null }
             ?: element.selectFirst(".tt, h2, h3")?.text()?.trim()?.ifBlank { null }
             ?: return null
@@ -162,7 +162,7 @@ class DrakorID : MainAPI() {
                 ".breadcrumb a[href*='/series/'], .ts-breadcrumb a[href*='/series/'], " +
                     ".nvsc a[href*='/series/'], a[href*='/series/']"
             )?.attr("href")?.let { fixUrlNull(it) }
-            if (parentUrl != null && parentUrl.startsWith(mainUrl)) {
+            if (parentUrl != null && parentUrl.contains("drakorid", ignoreCase = true)) {
                 val parentDoc = runCatching { fetchDoc(parentUrl) }.getOrNull()
                 if (parentDoc != null && parentDoc.selectFirst(".eplister ul li a") != null) {
                     targetUrl = parentUrl

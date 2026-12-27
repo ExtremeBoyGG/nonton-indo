@@ -54,7 +54,7 @@
 | <img src=".github/assets/icons/Donghub.png" width="20" height="20"> Donghub | [donghive.vip](https://donghive.vip) | ✅ Stable |
 | <img src=".github/assets/icons/DoramaIndo.svg" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
-| <img src=".github/assets/icons/DrakorID.png" width="20" height="20"> DrakorID Biru | [drakorid.cam](https://drakorid.cam) | ✅ Stable |
+| <img src=".github/assets/icons/DrakorID.png" width="20" height="20"> DrakorID Biru | [drakorid.bar](https://drakorid.bar) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTop.png" width="20" height="20"> DrakorID Hijau | [indo.drakor-id.top](https://indo.drakor-id.top) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorKita.png" width="20" height="20"> DrakorKita | [drakor.kita.mobi](https://drakor.kita.mobi) | ✅ Stable |
 | <img src=".github/assets/icons/Dramacool9.webp" width="20" height="20"> Dramacool9 | [dramacool9.com.ro](https://dramacool9.com.ro) | ✅ Stable |
@@ -94,7 +94,7 @@
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.icu](https://pusatmovie21.icu) | ✅ Stable |
 | <img src=".github/assets/icons/Rebahin.png" width="20" height="20"> Rebahin | [rebahin21.stream](https://rebahin21.stream) | ✅ Stable |
-| <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.global](https://sarangfilm.global) | ✅ Stable |
+| <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.baby](https://sarangfilm.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new13.savefilm21info.com](https://new13.savefilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/Sokuja.png" width="20" height="20"> Sokuja | [x6.sokuja.uk](https://x6.sokuja.uk) | ✅ Stable |
 | <img src=".github/assets/icons/Terbit21.png" width="20" height="20"> Terbit21 | [terbit21official.onl](https://terbit21official.onl) | ✅ Stable |

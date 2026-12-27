@@ -22,7 +22,7 @@ import java.net.URLEncoder
 // Katalog situs ditampilkan apa adanya tanpa penyaringan.
 // Pemutar dimuat lewat AJAX tema (action=muvipro_player_content, tab p1..p5).
 class SarangFilm21 : MainAPI() {
-    override var mainUrl = "https://sarangfilm.global"
+    override var mainUrl = "https://sarangfilm.baby"
     override var name = "SarangFilm21"
     override val hasMainPage = true
     override var lang = "id"
@@ -129,7 +129,7 @@ class SarangFilm21 : MainAPI() {
     private fun toSearchResponse(element: Element): SearchResponse? {
         val linkEl = element.selectFirst("h2.entry-title a, .entry-title a, .content-thumbnail a") ?: return null
         val href = fixUrlNull(linkEl.attr("href")) ?: return null
-        if (!href.startsWith(mainUrl)) return null
+        if (!href.contains("sarangfilm", ignoreCase = true)) return null
         val titleEl = element.selectFirst(".entry-title a")
         val textTitle = titleEl?.text()?.trim()?.ifBlank { null }
         val rawTitle = if (textTitle != null && (textTitle.endsWith("…") || textTitle.endsWith("..."))) {
