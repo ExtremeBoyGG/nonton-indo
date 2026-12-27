@@ -14,6 +14,8 @@ import java.util.Locale
 
 class MovieBox : MainAPI() {
     override var mainUrl = "https://themoviebox.org"
+    private val playApiBase = "https://h5.aoneroom.com"
+    private val playRefererHost = "https://123movienow.cc"
     private val mirrorHosts = listOf(
         "https://h5-api.aoneroom.com",
         "https://movieboxonline.net",
@@ -302,12 +304,26 @@ class MovieBox : MainAPI() {
             .mapNotNull { toSearchResponseFromSubject(it) }
     }
 
+    private suspend fun fetchDetailData(detailPath: String): Map<*, *>? {
+        runCatching {
+            val raw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
+            val data = tryParseJson<Map<String, Any?>>(raw)?.get("data") as? Map<*, *>
+            if (data != null && data["subject"] is Map<*, *>) return data
+        }
+        return runCatching {
+            val fallbackRaw = app.get(
+                "$playApiBase/wefeed-h5-bff/web/subject/detail?detailPath=$detailPath",
+                headers = baseHeaders + mapOf("Referer" to "$playRefererHost/"),
+                timeout = 20L
+            ).text
+            val fallbackData = tryParseJson<Map<String, Any?>>(fallbackRaw)?.get("data") as? Map<*, *>
+            if (fallbackData != null && fallbackData["subject"] is Map<*, *>) fallbackData else null
+        }.getOrNull()
+    }
+
     override suspend fun load(url: String): LoadResponse {
         val detailPath = detailPathFromUrl(url)
-        val raw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
-
-        val root = tryParseJson<Map<String, Any?>>(raw) ?: throw ErrorLoadingException("Invalid detail response")
-        val data = root["data"] as? Map<*, *> ?: throw ErrorLoadingException("Missing data")
+        val data = fetchDetailData(detailPath) ?: throw ErrorLoadingException("Missing data")
         val subject = data["subject"] as? Map<*, *> ?: throw ErrorLoadingException("Missing subject")
         val resource = data["resource"] as? Map<*, *>
 
@@ -448,9 +464,7 @@ class MovieBox : MainAPI() {
         var se = Regex("[?&](?:se|detailSe)=(\\d+)").find(data)?.groupValues?.getOrNull(1) ?: "0"
         var ep = Regex("[?&](?:ep|detailEp)=(\\d+)").find(data)?.groupValues?.getOrNull(1) ?: "0"
 
-        val detRaw = apiGetWithToken("/wefeed-h5api-bff/detail?detailPath=$detailPath")
-        val detRoot = tryParseJson<Map<String, Any?>>(detRaw)
-        val detData = detRoot?.get("data") as? Map<*, *>
+        val detData = fetchDetailData(detailPath)
         val detSubject = detData?.get("subject") as? Map<*, *>
         val detResource = detData?.get("resource") as? Map<*, *>
 
@@ -521,6 +535,7 @@ class MovieBox : MainAPI() {
             var dubFound = false
             var captionStreamId: String? = null
             var captionHeaders: Map<String, String>? = null
+            var captionFromWebApi = false
             var inlineCaptionsAdded = false
 
             fun isDummyUpgradeVideo(item: Map<*, *>, url: String): Boolean {
@@ -545,15 +560,19 @@ class MovieBox : MainAPI() {
                 }
             }
 
-            val streamHeaders = mapOf(
-                "Referer" to "$mainUrl/",
-                "Origin" to mainUrl,
-                "User-Agent" to USER_AGENT,
-                "Accept" to "*/*"
-            )
-
-            suspend fun emitItems(items: List<Pair<Map<*, *>, ExtractorLinkType>>, sourceHeaders: Map<String, String>): Boolean {
+            suspend fun emitItems(
+                items: List<Pair<Map<*, *>, ExtractorLinkType>>,
+                sourceHeaders: Map<String, String>,
+                linkRefererHost: String,
+                fromWebApi: Boolean
+            ): Boolean {
                 var added = false
+                val streamHeaders = mapOf(
+                    "Referer" to "$linkRefererHost/",
+                    "Origin" to linkRefererHost,
+                    "User-Agent" to USER_AGENT,
+                    "Accept" to "*/*"
+                )
                 items.sortedByDescending { (item, _) ->
                     val r = (item["resolutions"] ?: item["resolution"])?.toString().orEmpty()
                     Regex("""(\d{3,4})""").find(r)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -600,7 +619,7 @@ class MovieBox : MainAPI() {
                     callback(
                         newExtractorLink(name, label, u, type = linkType) {
                             this.quality = q
-                            this.referer = "$mainUrl/"
+                            this.referer = "$linkRefererHost/"
                             this.headers = streamHeaders
                         }
                     )
@@ -610,48 +629,53 @@ class MovieBox : MainAPI() {
                     if (captionStreamId == null && streamId != null) {
                         captionStreamId = streamId
                         captionHeaders = sourceHeaders
+                        captionFromWebApi = fromWebApi
                     }
                 }
                 return added
             }
 
             for ((curSe, curEp) in tryConfigs) {
-                // Host SPA harus themoviebox.org: host lama ditolak
-                // 403 invalid region.
-                val spaReferer = "$mainUrl/spa/videoPlayPage/movies/$detailPath?id=$dubId&type=/movie/detail&detailSe=$curSe&detailEp=$curEp&lang=en"
-                val headers = mapOf(
+                // 1) Utama (upstream #31): h5.aoneroom.com/wefeed-h5-bff/web/subject/play
+                //    dengan Referer 123movienow.cc -> membuka penuh 360p/480p/1080p MP4 (HTTP 206)!
+                val webSpaRef = "$playRefererHost/spa/videoPlayPage/movies/$detailPath?id=$dubId&type=/movie/detail&detailSe=$curSe&detailEp=$curEp&lang=en"
+                val webHeaders = mapOf(
                     "Accept" to "application/json",
                     "User-Agent" to USER_AGENT,
                     "X-Client-Info" to "{\"timezone\":\"Asia/Jakarta\"}",
                     "X-Request-Lang" to "en",
-                    "X-Vip-Restrict" to "0",
-                    "Referer" to spaReferer
+                    "Referer" to webSpaRef
                 )
-
-                // 1) Coba /subject/play dulu (filter video dummy "app upgrade" 23 detik)
-                val playRaw = runCatching {
-                    fetchWithFallback(
-                        "/wefeed-h5api-bff/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detailPath=$detailPath&streamSignType=0",
-                        headers = headers,
-                        referer = spaReferer,
+                val webPlayRaw = runCatching {
+                    app.get(
+                        "$playApiBase/wefeed-h5-bff/web/subject/play?subjectId=$dubId&se=$curSe&ep=$curEp&detail_path=$detailPath",
+                        headers = webHeaders,
                         timeout = 20L
-                    )
+                    ).text
                 }.getOrDefault("")
-                val playData = (tryParseJson<Map<String, Any?>>(playRaw)?.get("data") as? Map<*, *>)
-                if (playData != null && (playData["hasResource"] as? Boolean == true)) {
-                    val streams = (playData["streams"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                val webPlayData = (tryParseJson<Map<String, Any?>>(webPlayRaw)?.get("data") as? Map<*, *>)
+                if (webPlayData != null && (webPlayData["hasResource"] as? Boolean == true)) {
+                    val streams = (webPlayData["streams"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                         .map { it to ExtractorLinkType.VIDEO }
-                    val hls = (playData["hls"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                    val hls = (webPlayData["hls"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                         .map { it to ExtractorLinkType.M3U8 }
-                    val dash = (playData["dash"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                    val dash = (webPlayData["dash"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                         .map { it to ExtractorLinkType.DASH }
-                    val allPlay = streams + hls + dash
-                    if (allPlay.isNotEmpty()) emitItems(allPlay, headers)
+                    val allWeb = streams + hls + dash
+                    if (allWeb.isNotEmpty()) emitItems(allWeb, webHeaders, playRefererHost, fromWebApi = true)
                 }
 
-                // 2) Fallback utama saat /subject/play cuma kasih video dummy "app upgrade":
-                //    /wefeed-h5api-bff/subject/download masih mengembalikan MP4 penuh + subtitle inline.
+                // 2) Cadangan: 4 mirror /wefeed-h5api-bff/subject/download bila jalur web kosong
                 if (!dubFound) {
+                    val spaReferer = "$mainUrl/spa/videoPlayPage/movies/$detailPath?id=$dubId&type=/movie/detail&detailSe=$curSe&detailEp=$curEp&lang=en"
+                    val headers = mapOf(
+                        "Accept" to "application/json",
+                        "User-Agent" to USER_AGENT,
+                        "X-Client-Info" to "{\"timezone\":\"Asia/Jakarta\"}",
+                        "X-Request-Lang" to "en",
+                        "X-Vip-Restrict" to "0",
+                        "Referer" to spaReferer
+                    )
                     val dlRaw = runCatching {
                         fetchWithFallback(
                             "/wefeed-h5api-bff/subject/download?subjectId=$dubId&se=$curSe&ep=$curEp&detailPath=$detailPath",
@@ -664,7 +688,7 @@ class MovieBox : MainAPI() {
                     if (dlData != null) {
                         val downloads = (dlData["downloads"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                             .map { it to ExtractorLinkType.VIDEO }
-                        if (downloads.isNotEmpty()) emitItems(downloads, headers)
+                        if (downloads.isNotEmpty()) emitItems(downloads, headers, mainUrl, fromWebApi = false)
                         val inlineCaps = (dlData["captions"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
                         if (inlineCaps.isNotEmpty()) emitCaptions(inlineCaps)
                     }
@@ -676,11 +700,19 @@ class MovieBox : MainAPI() {
             val capStreamId = captionStreamId
             if (dubFound && !inlineCaptionsAdded && capStreamId != null) {
                 try {
-                    val capRaw = fetchWithFallback(
-                        "/wefeed-h5api-bff/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detailPath=$detailPath",
-                        headers = captionHeaders ?: baseHeaders,
-                        timeout = 15L
-                    )
+                    val capRaw = if (captionFromWebApi) {
+                        app.get(
+                            "$playApiBase/wefeed-h5-bff/web/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detail_path=$detailPath",
+                            headers = captionHeaders ?: baseHeaders,
+                            timeout = 15L
+                        ).text
+                    } else {
+                        fetchWithFallback(
+                            "/wefeed-h5api-bff/subject/caption?format=MP4&id=$capStreamId&subjectId=$dubId&detailPath=$detailPath",
+                            headers = captionHeaders ?: baseHeaders,
+                            timeout = 15L
+                        )
+                    }
                     val capRoot = tryParseJson<Map<String, Any?>>(capRaw)
                     val capData = capRoot?.get("data") as? Map<*, *>
                     val captions = (capData?.get("captions") as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()

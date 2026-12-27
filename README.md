@@ -42,6 +42,7 @@
 | <img src=".github/assets/icons/Anichin.webp" width="20" height="20"> Anichin | [anichin.my](https://anichin.my) | ✅ Stable |
 | <img src=".github/assets/icons/Animasu.png" width="20" height="20"> Animasu | [animasuid.com](https://animasuid.com) | ✅ Stable |
 | <img src=".github/assets/icons/AnimeIndo.png" width="20" height="20"> AnimeIndo | [anime-indo.lol](https://anime-indo.lol) | ✅ Stable |
+| <img src=".github/assets/icons/AnimeXin.png" width="20" height="20"> AnimeXin | [animexin.dev](https://animexin.dev) | ✅ Stable |
 | <img src=".github/assets/icons/ArrowTV.png" width="20" height="20"> ArrowTV | [arrowtv.net](https://arrowtv.net) | ✅ Stable |
 | <img src=".github/assets/icons/AsianCTV.png" width="20" height="20"> AsianCTV | [asianctv.in](https://asianctv.in) | ✅ Stable |
 | <img src=".github/assets/icons/AyoNonton.png" width="20" height="20"> AyoNonton | [ayononton.digital](https://ayononton.digital) | ✅ Stable |
@@ -49,6 +50,7 @@
 | <img src=".github/assets/icons/BlurayUFR.png" width="20" height="20"> BlurayUFR | [blurayufr.site](https://blurayufr.site) | ✅ Stable |
 | <img src=".github/assets/icons/BilibiliTV.ico" width="20" height="20"> Bstation (Bilibili.tv) | [www.bilibili.tv/id](https://www.bilibili.tv/id) | ✅ Stable (tanpa login ≤480P; login akun sendiri di ⚙ untuk HD) |
 | <img src=".github/assets/icons/CA3D.png" width="20" height="20"> CA3D | [ca3d.site](https://ca3d.site) | ✅ Stable |
+| <img src=".github/assets/icons/CGVindo.png" width="20" height="20"> CGVindo | [cgvindo.bond](https://cgvindo.bond) | ✅ Stable |
 | <img src=".github/assets/icons/Donghub.png" width="20" height="20"> Donghub | [donghive.vip](https://donghive.vip) | ✅ Stable |
 | <img src=".github/assets/icons/DoramaIndo.svg" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
@@ -60,6 +62,7 @@
 | <img src=".github/assets/icons/DramaIDNimegami.svg" width="20" height="20"> DramaID Nimegami | [dramaid.nimegami.id](https://dramaid.nimegami.id) | ✅ Stable |
 | <img src=".github/assets/icons/Dubbindo.png" width="20" height="20"> Dubbindo | [www.dubbindo.site](https://www.dubbindo.site) | ✅ Stable |
 | <img src=".github/assets/icons/DutaFilm.png" width="20" height="20"> DutaFilm | [dutafilm.in](https://dutafilm.in) | ✅ Stable |
+| <img src=".github/assets/icons/Dutafilm21.png" width="20" height="20"> Dutafilm 21 | [178.62.39.119](http://178.62.39.119) | ✅ Stable |
 | <img src=".github/assets/icons/Dutamovie21.png" width="20" height="20"> Dutamovie21 | [dutamovie21.stream](https://dutamovie21.stream) | ✅ Stable |
 | <img src=".github/assets/icons/Filem21.png" width="20" height="20"> Filem21 | [tv14.filem21.net](https://tv14.filem21.net) | ✅ Stable |
 | <img src=".github/assets/icons/Filmapik.webp" width="20" height="20"> Filmapik | [filmapik.college](https://filmapik.college) | ✅ Stable |
@@ -102,6 +105,7 @@
 
 ## Terima Kasih
 
+- [Antigravity](https://deepmind.google) — asisten AI pembuat, pengaudit, dan pemelihara kode ekstensi **Boba CloudStream**
 - [ExtremeBoyGG](https://github.com/ExtremeBoyGG) — pembuat repo asal [nonton-indo](https://github.com/ExtremeBoyGG/nonton-indo)
 - [CloudStream](https://github.com/recloudstream/cloudstream) — aplikasi pemutar ekstensinya
 - [hexated](https://github.com/hexated/cloudstream-extensions-hexated) — referensi ekstensi CloudStream
