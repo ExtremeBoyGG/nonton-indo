@@ -654,6 +654,14 @@ class LayarAsia : MainAPI() {
                                 extractAbyss(normSrc, data, safeSubCallback, counting) ||
                                     (altUrl != null && altUrl != normSrc && extractAbyss(altUrl, data, safeSubCallback, counting))
                             }
+                            src.contains("hgcloud", true) || src.contains("streamhg", true) ||
+                                src.contains("vibuxer", true) || src.contains("ghbrisk", true) ||
+                                src.contains("dhcplay", true) -> {
+                                extractStreamHg(src, data, counting)
+                            }
+                            src.contains("morencius", true) -> {
+                                extractPackedMedia(src, data, counting, sourceLabel = "EarnVid")
+                            }
                             src.contains("voe.", true) -> {
                                 extractVoe(src, data, counting)
                             }
@@ -795,12 +803,37 @@ class LayarAsia : MainAPI() {
         }
     }
 
-    private suspend fun extractPackedMedia(
+    private suspend fun extractStreamHg(
         embedUrl: String,
         refererUrl: String,
         callback: (ExtractorLink) -> Unit
-    ) {
-        val html = runCatching { fetchText(embedUrl, mapOf("Referer" to refererUrl)) }.getOrNull() ?: return
+    ): Boolean {
+        val code = Regex("""/(?:e|embed|d|v)/([A-Za-z0-9_-]+)""")
+            .find(embedUrl)?.groupValues?.getOrNull(1)
+        val candidates = if (code != null) {
+            listOf(
+                "https://vibuxer.com/e/$code",
+                "https://ghbrisk.com/e/$code",
+                embedUrl
+            ).distinct()
+        } else {
+            listOf(embedUrl)
+        }
+        for (candidate in candidates) {
+            if (extractPackedMedia(candidate, refererUrl, callback, sourceLabel = "StreamHG")) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private suspend fun extractPackedMedia(
+        embedUrl: String,
+        refererUrl: String,
+        callback: (ExtractorLink) -> Unit,
+        sourceLabel: String = name
+    ): Boolean {
+        val html = runCatching { fetchText(embedUrl, mapOf("Referer" to refererUrl)) }.getOrNull() ?: return false
         val combined = buildString {
             append(html)
             Regex("""eval\(function\(p,a,c,k,e,[dr]\)\{[\s\S]*?\.split\('\|'\)(?:,0,\{\})?\)\)""")
@@ -820,7 +853,14 @@ class LayarAsia : MainAPI() {
                     lower.contains("iframes-")
             }
             .distinct().take(4).toList()
-        val reqHeaders = mapOf("Referer" to "$origin/", "Origin" to origin, "Accept" to "*/*")
+        if (urls.isEmpty()) return false
+        val reqHeaders = mapOf(
+            "Referer" to "$origin/",
+            "Origin" to origin,
+            "User-Agent" to defaultUa,
+            "Accept" to "*/*"
+        )
+        var emitted = false
         for (url in urls) {
             if (url.contains(".m3u8", true)) {
                 val hasSplit = runCatching {
@@ -828,23 +868,31 @@ class LayarAsia : MainAPI() {
                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                 }.getOrDefault(false)
                 if (hasSplit) {
-                    callback(newExtractorLink(name, name, url, type = ExtractorLinkType.M3U8) {
+                    callback(newExtractorLink(sourceLabel, sourceLabel, url, type = ExtractorLinkType.M3U8) {
                         this.referer = "$origin/"
                         this.headers = reqHeaders
                     })
+                    emitted = true
                 } else {
-                    M3u8Helper.generateM3u8(name, url, referer = "$origin/", headers = reqHeaders)
-                        .filterNot { it.url.contains("iframes-", ignoreCase = true) }
-                        .forEach(callback)
+                    val links = runCatching {
+                        M3u8Helper.generateM3u8(sourceLabel, url, referer = "$origin/", headers = reqHeaders)
+                            .filterNot { it.url.contains("iframes-", ignoreCase = true) }
+                    }.getOrDefault(emptyList())
+                    if (links.isNotEmpty()) {
+                        links.forEach(callback)
+                        emitted = true
+                    }
                 }
             } else {
-                callback(newExtractorLink(name, name, url, type = ExtractorLinkType.VIDEO) {
+                callback(newExtractorLink(sourceLabel, sourceLabel, url, type = ExtractorLinkType.VIDEO) {
                     this.quality = Qualities.Unknown.value
                     this.referer = "$origin/"
                     this.headers = reqHeaders
                 })
+                emitted = true
             }
         }
+        return emitted
     }
 
     private fun unpackPacker(packed: String): String? {
@@ -1230,9 +1278,9 @@ class LayarAsia : MainAPI() {
                     ) {
                         this.quality = q
                         this.referer = "https://abyssplayer.com/"
+                        // JANGAN kirim header Origin ke sssrr.org/sora/...: server menjawab HTTP 404!
                         this.headers = mapOf(
                             "Referer" to "https://abyssplayer.com/",
-                            "Origin" to "https://abyssplayer.com",
                             "Accept" to "*/*",
                             "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
                         )

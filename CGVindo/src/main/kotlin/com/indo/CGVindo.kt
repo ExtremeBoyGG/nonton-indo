@@ -450,7 +450,8 @@ class CGVindo : MainAPI() {
                 ) {
                     this.quality = q
                     this.referer = "https://abyssplayer.com/"
-                    this.headers = mapOf("Referer" to "https://abyssplayer.com/", "Origin" to "https://abyssplayer.com", "User-Agent" to userAgent, "Accept" to "*/*")
+                    // JANGAN kirim header Origin ke sssrr.org/sora/...: server menjawab HTTP 404!
+                    this.headers = mapOf("Referer" to "https://abyssplayer.com/", "User-Agent" to userAgent, "Accept" to "*/*")
                 }
                 parsedSources.add(Pair(link, q))
             }
