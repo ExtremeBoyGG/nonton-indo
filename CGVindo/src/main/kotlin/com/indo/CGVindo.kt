@@ -51,14 +51,14 @@ class CGVindo : MainAPI() {
     private val cardSelector = "article.item-infinite, article.item, #gmr-main-load article, .gmr-box-content article"
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val doc = app.get(pageUrl(request.data, page), headers = headers).document
+        val doc = app.get(pageUrl(request.data, page), headers = headers, timeout = 15L).document
         val items = doc.select(cardSelector).mapNotNull { toSearchResponse(it) }.distinctBy { it.url }
         return newHomePageResponse(request.name, items, hasNext = items.isNotEmpty())
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = java.net.URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = app.get("$mainUrl/?s=$q", headers = headers).document
+        val doc = app.get("$mainUrl/?s=$q", headers = headers, timeout = 15L).document
         return doc.select(cardSelector).mapNotNull { toSearchResponse(it) }.distinctBy { it.url }
     }
 
@@ -76,8 +76,20 @@ class CGVindo : MainAPI() {
 
     private fun toSearchResponse(element: Element): SearchResponse? {
         val linkEl = element.selectFirst("h2.entry-title a, .entry-title a, .content-thumbnail a, a[href]") ?: return null
-        val href = fixUrlNull(linkEl.attr("href")) ?: return null
-        if (!href.contains("cgvindo", ignoreCase = true)) return null
+        val rawHref = fixUrlNull(linkEl.attr("href")) ?: return null
+        if (!rawHref.contains("cgvindo", ignoreCase = true)) return null
+        // Pencarian WordPress CGVindo sering membuang prefiks /tv/ pada serial,
+        // sehingga URL tanpa /tv/ me-redirect ke homepage LK21.
+        val href = if (
+            !rawHref.contains("/tv/") &&
+            !rawHref.contains("/eps/") &&
+            Regex("""-season-\d+""", RegexOption.IGNORE_CASE).containsMatchIn(rawHref)
+        ) {
+            val slug = rawHref.trimEnd('/').substringAfterLast('/')
+            "$mainUrl/tv/$slug/"
+        } else {
+            rawHref
+        }
 
         val rawTitle = element.selectFirst(".entry-title a, .entry-title")?.text()?.trim()?.ifBlank { null }
             ?: linkEl.attr("title").trim().ifBlank { null }
@@ -110,16 +122,38 @@ class CGVindo : MainAPI() {
     }
 
     override suspend fun load(url: String): LoadResponse {
-        var doc = app.get(url, headers = headers).document
+        var res = app.get(url, headers = headers, timeout = 15L)
+        var doc = res.document
+        var activeUrl = res.url.ifBlank { url }
 
-        if (url.contains("/eps/")) {
+        // Bila URL tanpa /tv/ me-redirect ke homepage situs lain (mis. LK21),
+        // coba ulang dengan prefiks /tv/<slug>/.
+        val redirectedOff = !activeUrl.contains("cgvindo", ignoreCase = true) ||
+            doc.selectFirst("h1")?.text()?.trim().equals("LK21", ignoreCase = true)
+        if (redirectedOff && !url.contains("/tv/") && !url.contains("/eps/")) {
+            val slug = url.substringBefore("?").trimEnd('/').substringAfterLast('/')
+            if (slug.isNotBlank()) {
+                val tvUrl = "$mainUrl/tv/$slug/"
+                val retry = runCatching { app.get(tvUrl, headers = headers, timeout = 15L) }.getOrNull()
+                if (retry != null && retry.url.contains("cgvindo", ignoreCase = true)) {
+                    res = retry
+                    doc = retry.document
+                    activeUrl = retry.url
+                }
+            }
+        }
+
+        if (activeUrl.contains("/eps/")) {
             doc.selectFirst(".gmr-listseries a[href*='/tv/'], a[href*='/tv/'].button")?.attr("href")
                 ?.let { fixUrlNull(it) }
-                ?.let { seriesUrl -> runCatching { app.get(seriesUrl, headers = headers).document }.getOrNull() }
+                ?.let { seriesUrl -> runCatching { app.get(seriesUrl, headers = headers, timeout = 15L).document }.getOrNull() }
                 ?.let { doc = it }
         }
 
         val rawTitle = doc.selectFirst("h1.entry-title, h1")?.text()?.trim() ?: name
+        if (rawTitle.equals("LK21", ignoreCase = true) || !activeUrl.contains("cgvindo", ignoreCase = true)) {
+            throw ErrorLoadingException("Halaman CGVindo tidak ditemukan (redirect ke homepage).")
+        }
         val title = cleanTitle(rawTitle)
         val poster = doc.selectFirst("figure.pull-left img, .gmr-movie-data img, .content-thumbnail img")?.imageUrl()
             ?: doc.selectFirst("meta[property='og:image']")?.attr("content")?.let { fixUrlNull(it) }
@@ -140,7 +174,7 @@ class CGVindo : MainAPI() {
             .mapNotNull { toSearchResponse(it) }.distinctBy { it.url }.filterNot { it.url.trimEnd('/') == url.trimEnd('/') }
 
         val episodeLinks = doc.select(".gmr-listseries a[href*='/eps/']")
-        val isSeries = url.contains("/tv/") || url.contains("/eps/") || episodeLinks.isNotEmpty()
+        val isSeries = activeUrl.contains("/tv/") || activeUrl.contains("/eps/") || episodeLinks.isNotEmpty()
         val tmdbHints = tags + doc.select(".gmr-moviedata a[href*='/country/' i], .gmr-moviedata a[href*='/negara/' i], .gmr-moviedata a[href*='/network/' i]")
             .map { it.text().trim() }.filter { it.isNotBlank() }
 
@@ -159,9 +193,16 @@ class CGVindo : MainAPI() {
                         ?: urlMatch?.groupValues?.get(2)?.toIntOrNull()
                         ?: epOnly?.groupValues?.get(1)?.toIntOrNull() ?: (index + 1)
                 }
-            }.ifEmpty { listOf(newEpisode(url) { this.name = "Episode 1"; this.season = 1; this.episode = 1 }) }
+            }
+            val finalEpisodes = if (episodes.isNotEmpty()) {
+                episodes
+            } else if (iframesOf(doc).isNotEmpty()) {
+                listOf(newEpisode(activeUrl) { this.name = "Episode 1"; this.season = 1; this.episode = 1 })
+            } else {
+                throw ErrorLoadingException("Belum ada episode yang diunggah di CGVindo untuk $title.")
+            }
 
-            newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+            newTvSeriesLoadResponse(title, url, TvType.AsianDrama, finalEpisodes) {
                 this.posterUrl = poster
                 this.plot = plot
                 this.year = year
@@ -520,7 +561,7 @@ class CGVindo : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data, headers = headers).document
+        val doc = app.get(data, headers = headers, timeout = 15L).document
         val embeds = linkedSetOf<String>()
         embeds.addAll(iframesOf(doc))
 
