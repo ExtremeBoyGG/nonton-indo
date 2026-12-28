@@ -13,6 +13,9 @@ import org.json.JSONObject
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.Jsoup
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.crypto.Cipher
@@ -151,7 +154,7 @@ class LayarAsia : MainAPI() {
             } else {
                 reqHeaders + ("User-Agent" to defaultUa)
             }
-            val res = app.get(target, headers = extHeaders, timeout = 18L)
+            val res = app.get(target, headers = extHeaders, timeout = 12L)
             return res.code to res.text
         }
         val activity = com.lagradost.cloudstream3.CommonActivity.activity
@@ -616,47 +619,60 @@ class LayarAsia : MainAPI() {
 
         var foundAny = false
         val seenUrls = mutableSetOf<String>()
+        val subLock = Any()
         val counting: (ExtractorLink) -> Unit = { link ->
-            if (seenUrls.add(link.url)) {
-                foundAny = true
-                callback(link)
+            val emit = synchronized(seenUrls) {
+                if (seenUrls.add(link.url)) {
+                    foundAny = true
+                    true
+                } else false
             }
+            if (emit) callback(link)
         }
-        val hostsTried = mutableListOf<String>()
-        val errors = mutableListOf<String>()
-        for (src in uniqueIframes) {
-            val h = hostOf(src).ifBlank { src.take(32) }
-            hostsTried.add(h)
-            val attempt = runCatching {
-                val ok = when {
-                    src.contains("byse") || src.contains("bysesukior") -> {
-                        extractByse(src, subtitleCallback, counting)
+        val hostsTried = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val errors = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val safeSubCallback: (SubtitleFile) -> Unit = { sub ->
+            synchronized(subLock) { subtitleCallback(sub) }
+        }
+        coroutineScope {
+            uniqueIframes.map { src ->
+                async {
+                    val h = hostOf(src).ifBlank { src.take(32) }
+                    hostsTried.add(h)
+                    val attempt = runCatching {
+                        val ok = when {
+                            src.contains("byse") || src.contains("bysesukior") -> {
+                                extractByse(src, safeSubCallback, counting)
+                            }
+                            src.contains("upns") || src.contains("strp2p") || src.contains("p2pstream") -> {
+                                extractUpns(src, safeSubCallback, counting)
+                            }
+                            src.contains("abyssplayer") || src.contains("hydrax") || src.contains("abyss.to") || src.contains("playhydrax") -> {
+                                val normSrc = src.replace("playhydrax.com", "abyssplayer.com")
+                                val vid = Regex("""[?&]v=([A-Za-z0-9_-]+)""").find(normSrc)?.groupValues?.getOrNull(1)
+                                val altUrl = vid?.let { "https://player.abyssplayer.com/$it" }
+                                extractAbyss(normSrc, data, safeSubCallback, counting) ||
+                                    (altUrl != null && altUrl != normSrc && extractAbyss(altUrl, data, safeSubCallback, counting))
+                            }
+                            src.contains("voe.", true) -> {
+                                extractVoe(src, data, counting)
+                            }
+                            else -> false
+                        }
+                        if (!ok) {
+                            val before = synchronized(seenUrls) { seenUrls.size }
+                            loadExtractor(src, data, safeSubCallback, counting)
+                            val after = synchronized(seenUrls) { seenUrls.size }
+                            if (after == before) {
+                                extractPackedMedia(src, data, counting)
+                            }
+                        }
                     }
-                    src.contains("upns") || src.contains("strp2p") || src.contains("p2pstream") -> {
-                        extractUpns(src, subtitleCallback, counting)
+                    attempt.exceptionOrNull()?.let { e ->
+                        errors.add("$h: ${e.message ?: e.javaClass.simpleName}")
                     }
-                    src.contains("abyssplayer") || src.contains("hydrax") || src.contains("abyss.to") || src.contains("playhydrax") -> {
-                        val normSrc = src.replace("playhydrax.com", "abyssplayer.com")
-                        val vid = Regex("""[?&]v=([A-Za-z0-9_-]+)""").find(normSrc)?.groupValues?.getOrNull(1)
-                        extractAbyss(normSrc, data, subtitleCallback, counting) ||
-                            (vid != null && extractAbyss("https://player.abyssplayer.com/$vid", data, subtitleCallback, counting))
-                    }
-                    src.contains("voe.", true) -> {
-                        extractVoe(src, data, counting)
-                    }
-                    else -> false
                 }
-                if (!ok) {
-                    val before = seenUrls.size
-                    loadExtractor(src, data, subtitleCallback, counting)
-                    if (seenUrls.size == before) {
-                        extractPackedMedia(src, data, counting)
-                    }
-                }
-            }
-            attempt.exceptionOrNull()?.let { e ->
-                errors.add("$h: ${e.message ?: e.javaClass.simpleName}")
-            }
+            }.awaitAll()
         }
 
         if (!foundAny) {
@@ -749,7 +765,7 @@ class LayarAsia : MainAPI() {
             val hls = json.optString("source").takeIf { it.startsWith("http") }
             if (hls != null) {
                 val hasSplit = runCatching {
-                    app.get(hls, headers = linkHeaders, timeout = 12L).text
+                    app.get(hls, headers = linkHeaders, timeout = 6L).text
                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                 }.getOrDefault(false)
                 if (hasSplit) {
@@ -808,7 +824,7 @@ class LayarAsia : MainAPI() {
         for (url in urls) {
             if (url.contains(".m3u8", true)) {
                 val hasSplit = runCatching {
-                    app.get(url, headers = reqHeaders, timeout = 12L).text
+                    app.get(url, headers = reqHeaders, timeout = 6L).text
                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                 }.getOrDefault(false)
                 if (hasSplit) {
@@ -936,8 +952,14 @@ class LayarAsia : MainAPI() {
                     else -> Qualities.Unknown.value
                 }
 
+                val streamHeaders = mapOf(
+                    "Referer" to "https://$domain/",
+                    "Origin" to "https://$domain",
+                    "User-Agent" to defaultUa,
+                    "Accept" to "*/*"
+                )
                 val hasSplitAudio = runCatching {
-                    app.get(m3u8Url, headers = mapOf("Referer" to "https://$domain/"), timeout = 12L).text
+                    app.get(m3u8Url, headers = streamHeaders, timeout = 6L).text
                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                 }.getOrDefault(false)
                 val links = if (hasSplitAudio) emptyList() else try {
@@ -945,7 +967,7 @@ class LayarAsia : MainAPI() {
                         "Byse",
                         m3u8Url,
                         "https://$domain/",
-                        headers = mapOf("Referer" to "https://$domain/")
+                        headers = streamHeaders
                     ).filterNot { it.url.contains("iframes-", ignoreCase = true) }
                 } catch (_: Exception) {
                     emptyList()
@@ -963,7 +985,7 @@ class LayarAsia : MainAPI() {
                         ) {
                             this.quality = quality
                             this.referer = "https://$domain/"
-                            this.headers = mapOf("Referer" to "https://$domain/")
+                            this.headers = streamHeaders
                         }
                     )
                 }
@@ -1004,8 +1026,14 @@ class LayarAsia : MainAPI() {
             val json = JSONObject(decryptedJson)
             val masterM3u8 = json.optString("cfNative").ifBlank { null } ?: json.optString("source").ifBlank { null } ?: return false
 
+            val streamHeaders = mapOf(
+                "Referer" to "https://$domain/",
+                "Origin" to "https://$domain",
+                "User-Agent" to defaultUa,
+                "Accept" to "*/*"
+            )
             val hasSplitAudio = runCatching {
-                app.get(masterM3u8, headers = mapOf("Referer" to "https://$domain/"), timeout = 12L).text
+                app.get(masterM3u8, headers = streamHeaders, timeout = 6L).text
                     .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
             }.getOrDefault(false)
             val links = if (hasSplitAudio) emptyList() else try {
@@ -1013,7 +1041,7 @@ class LayarAsia : MainAPI() {
                     "UPNShare",
                     masterM3u8,
                     "https://$domain/",
-                    headers = mapOf("Referer" to "https://$domain/")
+                    headers = streamHeaders
                 ).filterNot { it.url.contains("iframes-", ignoreCase = true) }
             } catch (_: Exception) {
                 emptyList()
@@ -1030,7 +1058,7 @@ class LayarAsia : MainAPI() {
                         type = ExtractorLinkType.M3U8
                     ) {
                         this.referer = "https://$domain/"
-                        this.headers = mapOf("Referer" to "https://$domain/")
+                        this.headers = streamHeaders
                     }
                 )
             }
@@ -1076,27 +1104,20 @@ class LayarAsia : MainAPI() {
             extractAbyssSubtitles(enc, subtitleCallback)
 
             val jsonPayload = JSONObject().put("text", enc).toString()
-            var decRes = ""
-            repeat(2) { attempt ->
-                if (decRes.contains("\"sources\"")) return@repeat
-                val res = runCatching {
-                    app.post(
-                        "https://enc-dec.app/api/dec-abyss",
-                        headers = mapOf(
-                            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                            "Content-Type" to "application/json",
-                            "Origin" to "https://playhydrax.com",
-                            "Referer" to "https://playhydrax.com/"
-                        ),
-                        json = JsonAsString(jsonPayload),
-                        timeout = 20L
-                    ).text
-                }.getOrNull().orEmpty()
-                if (res.isNotBlank()) decRes = res
-                if (attempt == 0 && !decRes.contains("\"sources\"")) {
-                    kotlinx.coroutines.delay(800L)
-                }
-            }
+            // Fail fast: enc-dec.app sering overload/timeout; jangan tahan server lain sampai 40 dtk.
+            val decRes = runCatching {
+                app.post(
+                    "https://enc-dec.app/api/dec-abyss",
+                    headers = mapOf(
+                        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
+                        "Content-Type" to "application/json",
+                        "Origin" to "https://playhydrax.com",
+                        "Referer" to "https://playhydrax.com/"
+                    ),
+                    json = JsonAsString(jsonPayload),
+                    timeout = 10L
+                ).text
+            }.getOrNull().orEmpty()
             if (decRes.isBlank()) return false
 
             val decJson = JSONObject(decRes)
@@ -1127,6 +1148,7 @@ class LayarAsia : MainAPI() {
                         this.referer = "https://abyssplayer.com/"
                         this.headers = mapOf(
                             "Referer" to "https://abyssplayer.com/",
+                            "Origin" to "https://abyssplayer.com",
                             "Accept" to "*/*",
                             "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
                         )
