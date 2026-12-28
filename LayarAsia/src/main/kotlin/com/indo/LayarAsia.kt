@@ -1087,6 +1087,77 @@ class LayarAsia : MainAPI() {
         }
     }
 
+    private fun sanitizeAbyssPayload(enc: String): String? {
+        return try {
+            val rawBytes = android.util.Base64.decode(enc, android.util.Base64.DEFAULT)
+            val rawJsonStr = String(rawBytes, Charsets.ISO_8859_1)
+            val json = JSONObject(rawJsonStr)
+            val userId = json.optString("user_id")
+            val slug = json.optString("slug")
+            val md5Id = json.optString("md5_id")
+            val mediaStr = json.optString("media")
+            if (userId.isBlank() || slug.isBlank() || md5Id.isBlank() || mediaStr.isBlank()) return null
+
+            val keyStr = "$userId:$slug:$md5Id"
+            val md5 = java.security.MessageDigest.getInstance("MD5").digest(keyStr.toByteArray(Charsets.UTF_8))
+            val md5Hex = md5.joinToString("") { "%02x".format(it) }
+            val keyBytes = md5Hex.toByteArray(Charsets.UTF_8)
+            val ivBytes = keyBytes.copyOfRange(0, 16)
+
+            val mediaBytes = ByteArray(mediaStr.length) { mediaStr[it].code.toByte() }
+            val cipher = Cipher.getInstance("AES/CTR/NoPadding")
+            val keySpec = SecretKeySpec(keyBytes, "AES")
+            val ivSpec = IvParameterSpec(ivBytes)
+            cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec)
+            val decryptedBytes = cipher.doFinal(mediaBytes)
+            val decryptedJsonStr = String(decryptedBytes, Charsets.UTF_8)
+
+            val mediaObj = JSONObject(decryptedJsonStr)
+            val mp4 = mediaObj.optJSONObject("mp4") ?: return null
+            val sources = mp4.optJSONArray("sources") ?: return null
+            val newSources = org.json.JSONArray()
+            for (i in 0 until sources.length()) {
+                val src = sources.optJSONObject(i) ?: continue
+                if (src.has("sub") && src.optString("sub").isNotBlank()) {
+                    newSources.put(src)
+                }
+            }
+            if (newSources.length() == 0) return null
+            mp4.put("sources", newSources)
+
+            val newMediaStr = mediaObj.toString()
+            cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec)
+            val reEncryptedBytes = cipher.doFinal(newMediaStr.toByteArray(Charsets.UTF_8))
+            val reEncryptedBin = StringBuilder(reEncryptedBytes.size)
+            for (b in reEncryptedBytes) {
+                reEncryptedBin.append((b.toInt() and 0xFF).toChar())
+            }
+            json.put("media", reEncryptedBin.toString())
+            val finalJsonBytes = json.toString().toByteArray(Charsets.ISO_8859_1)
+            android.util.Base64.encodeToString(finalJsonBytes, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun callDecAbyss(payload: String): JSONObject? {
+        val decRes = runCatching {
+            app.post(
+                "https://enc-dec.app/api/dec-abyss",
+                headers = mapOf(
+                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
+                    "Content-Type" to "application/json",
+                    "Origin" to "https://playhydrax.com",
+                    "Referer" to "https://playhydrax.com/"
+                ),
+                json = JsonAsString(JSONObject().put("text", payload).toString()),
+                timeout = 10L
+            ).text
+        }.getOrNull().orEmpty()
+        if (decRes.isBlank()) return null
+        return runCatching { JSONObject(decRes) }.getOrNull()
+    }
+
     private suspend fun extractAbyss(
         embedUrl: String,
         refererUrl: String,
@@ -1103,44 +1174,57 @@ class LayarAsia : MainAPI() {
 
             extractAbyssSubtitles(enc, subtitleCallback)
 
-            val jsonPayload = JSONObject().put("text", enc).toString()
-            // Fail fast: enc-dec.app sering overload/timeout; jangan tahan server lain sampai 40 dtk.
-            val decRes = runCatching {
-                app.post(
-                    "https://enc-dec.app/api/dec-abyss",
-                    headers = mapOf(
-                        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                        "Content-Type" to "application/json",
-                        "Origin" to "https://playhydrax.com",
-                        "Referer" to "https://playhydrax.com/"
-                    ),
-                    json = JsonAsString(jsonPayload),
-                    timeout = 10L
-                ).text
-            }.getOrNull().orEmpty()
-            if (decRes.isBlank()) return false
-
-            val decJson = JSONObject(decRes)
-            val result = decJson.optJSONObject("result") ?: return false
+            // Fail fast bila timeout (enc-dec.app sedang fluktuatif); hanya coba payload
+            // tersanitasi bila server menjawab HTTP tapi status != 200 (kasus source tanpa sub).
+            var decJson = callDecAbyss(enc) ?: return false
+            var result = decJson.optJSONObject("result")
+            if (result == null || decJson.optInt("status") != 200) {
+                val sanitizedEnc = sanitizeAbyssPayload(enc) ?: return false
+                decJson = callDecAbyss(sanitizedEnc) ?: return false
+                result = decJson.optJSONObject("result")
+            }
+            if (result == null) return false
             val sources = result.optJSONArray("sources") ?: return false
 
+            val parsed = mutableListOf<Triple<String, Int, String>>() // url, quality, codec
             for (i in 0 until sources.length()) {
                 val srcObj = sources.optJSONObject(i) ?: continue
                 if (!srcObj.optBoolean("status", true)) continue
                 val srcUrl = srcObj.optString("url")
                 if (srcUrl.isBlank() || !srcUrl.startsWith("http")) continue
                 val type = srcObj.optString("type")
+                val codec = srcObj.optString("codec").lowercase()
                 val q = when {
+                    type.contains("2160") -> Qualities.P2160.value
+                    type.contains("1440") -> Qualities.P1440.value
                     type.contains("1080") -> Qualities.P1080.value
                     type.contains("720") -> Qualities.P720.value
                     type.contains("480") -> Qualities.P480.value
                     type.contains("360") -> Qualities.P360.value
                     else -> Qualities.Unknown.value
                 }
+                parsed.add(Triple(srcUrl, q, codec))
+            }
+            if (parsed.isEmpty()) return false
+            // Utamakan H264 di atas AV1 pada resolusi yang sama agar tidak patah-patah di HP Android.
+            parsed.sortedWith(
+                compareByDescending<Triple<String, Int, String>> { it.third != "av1" }
+                    .thenByDescending { it.second }
+            ).forEach { (srcUrl, q, codec) ->
+                val qLabel = when (q) {
+                    Qualities.P2160.value -> "2160p"
+                    Qualities.P1440.value -> "1440p"
+                    Qualities.P1080.value -> "1080p"
+                    Qualities.P720.value -> "720p"
+                    Qualities.P480.value -> "480p"
+                    Qualities.P360.value -> "360p"
+                    else -> "Auto"
+                }
+                val codecSuffix = codec.uppercase().takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
                 callback(
                     newExtractorLink(
                         "HydraX",
-                        "HydraX $type",
+                        "HydraX $qLabel$codecSuffix",
                         srcUrl,
                         type = ExtractorLinkType.VIDEO
                     ) {
