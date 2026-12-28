@@ -18,10 +18,10 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
-// Plugin Rebahin menunjuk REBAHIN21 (rebahin21.stream, tema Muvipro WordPress).
+// Plugin Rebahin menunjuk REBAHIN21 (rebahin21.media, tema Muvipro WordPress).
 // Katalog situs ditampilkan apa adanya, tanpa penyaringan kategori.
 class Rebahin : MainAPI() {
-    override var mainUrl = "https://rebahin21.stream"
+    override var mainUrl = "https://rebahin21.media"
     override var name = "Rebahin"
     override val hasMainPage = true
     override var lang = "id"
