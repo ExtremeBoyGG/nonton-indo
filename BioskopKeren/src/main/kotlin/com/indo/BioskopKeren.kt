@@ -327,7 +327,7 @@ class BioskopKeren : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ) {
         val text = runCatching {
-            app.get(url, headers = reqHeaders, timeout = 15L).text
+            app.get(url, headers = reqHeaders, timeout = 6L).text
         }.getOrNull().orEmpty()
         val isMaster = text.contains("#EXT-X-STREAM-INF", ignoreCase = true)
         val hasSeparateAudio = text.contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)

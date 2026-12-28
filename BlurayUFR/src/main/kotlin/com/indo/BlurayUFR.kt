@@ -582,7 +582,8 @@ class BlurayUFR : MainAPI() {
                     "Origin" to "https://playhydrax.com",
                     "Referer" to "https://playhydrax.com/"
                 ),
-                json = JsonAsString(JSONObject().put("text", enc).toString())
+                json = JsonAsString(JSONObject().put("text", enc).toString()),
+                timeout = 10L
             ).text
             val decJson = JSONObject(decRes)
             if (decJson.optInt("status") != 200) null else decJson.optJSONObject("result")

@@ -296,7 +296,7 @@ class Terbit21 : MainAPI() {
                     "Referer" to "https://playhydrax.com/"
                 ),
                 json = JsonAsString(JSONObject().put("text", enc).toString()),
-                timeout = 20L
+                timeout = 10L
             ).text
             val sources = JSONObject(decRes).optJSONObject("result")?.optJSONArray("sources") ?: return false
             val embedOrigin = runCatching {

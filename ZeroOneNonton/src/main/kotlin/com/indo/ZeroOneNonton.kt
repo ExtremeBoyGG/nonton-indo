@@ -272,7 +272,7 @@ class ZeroOneNonton : MainAPI() {
             ?: json2.optString("securedLink").replace("\\/", "/").takeIf { it.startsWith("http") }
             ?: return false
         val reqHeaders = mapOf("Referer" to "$tOrigin/", "Origin" to tOrigin, "User-Agent" to userAgent, "Accept" to "*/*")
-        val text = runCatching { app.get(m3u8, headers = reqHeaders, timeout = 15L).text }.getOrNull().orEmpty()
+        val text = runCatching { app.get(m3u8, headers = reqHeaders, timeout = 6L).text }.getOrNull().orEmpty()
         if (text.contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)) {
             val maxRes = Regex("""RESOLUTION=\d+x(\d+)""").findAll(text)
                 .mapNotNull { it.groupValues[1].toIntOrNull() }.maxOrNull() ?: 0

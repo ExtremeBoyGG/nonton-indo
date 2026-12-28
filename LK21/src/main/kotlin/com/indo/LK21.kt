@@ -503,7 +503,8 @@ class LK21 : MainAPI() {
                     "Origin" to "https://playhydrax.com",
                     "Referer" to "https://playhydrax.com/"
                 ),
-                json = JsonAsString(JSONObject().put("text", enc).toString())
+                json = JsonAsString(JSONObject().put("text", enc).toString()),
+                timeout = 10L
             ).text
             val decJson = JSONObject(decRes)
             if (decJson.optInt("status") != 200) null else decJson.optJSONObject("result")
@@ -671,7 +672,7 @@ class LK21 : MainAPI() {
                             if (!fileUrl.isNullOrBlank()) {
                                 try {
                                     val hasSplitAudio = runCatching {
-                                        app.get(fileUrl, headers = mapOf("Referer" to "https://playcdn.de/"), timeout = 12L).text
+                                        app.get(fileUrl, headers = mapOf("Referer" to "https://playcdn.de/"), timeout = 6L).text
                                             .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                                     }.getOrDefault(false)
                                     val m3u8Links = if (hasSplitAudio) emptyList() else com.lagradost.cloudstream3.utils.M3u8Helper.generateM3u8(

@@ -436,7 +436,8 @@ class Ngefilm : MainAPI() {
                     "Origin" to "https://playhydrax.com",
                     "Referer" to "https://playhydrax.com/"
                 ),
-                json = JsonAsString(jsonPayload)
+                json = JsonAsString(jsonPayload),
+                timeout = 10L
             ).text
 
             var decJson = JSONObject(decRes)
@@ -453,7 +454,8 @@ class Ngefilm : MainAPI() {
                             "Origin" to "https://playhydrax.com",
                             "Referer" to "https://playhydrax.com/"
                         ),
-                        json = JsonAsString(sanitizedPayload)
+                        json = JsonAsString(sanitizedPayload),
+                timeout = 10L
                     ).text
                     decJson = JSONObject(decRes)
                     result = decJson.optJSONObject("result")
@@ -530,7 +532,7 @@ class Ngefilm : MainAPI() {
                 ?: Regex("""https?://[^\s"'<>]+\.m3u8[^\s"'<>]*""").find(result)?.value ?: return
 
             val hasSplitAudio = runCatching {
-                app.get(m3u8Url, headers = mapOf("Referer" to url), timeout = 12L).text
+                app.get(m3u8Url, headers = mapOf("Referer" to url), timeout = 6L).text
                     .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
             }.getOrDefault(false)
             val links = if (hasSplitAudio) emptyList() else M3u8Helper.generateM3u8(

@@ -389,7 +389,7 @@ class Nomat : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ) {
         val text = runCatching {
-            app.get(url, headers = reqHeaders, timeout = 15L).text
+            app.get(url, headers = reqHeaders, timeout = 6L).text
         }.getOrNull().orEmpty()
         if (text.contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)) {
             val maxRes = Regex("""RESOLUTION=\d+x(\d+)""").findAll(text)

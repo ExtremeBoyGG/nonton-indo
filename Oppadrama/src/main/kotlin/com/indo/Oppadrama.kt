@@ -444,7 +444,8 @@ class Oppadrama : MainAPI() {
                     "Origin" to "https://playhydrax.com",
                     "Referer" to "https://playhydrax.com/"
                 ),
-                json = JsonAsString(jsonPayload)
+                json = JsonAsString(jsonPayload),
+                timeout = 10L
             ).text
 
             var decJson = JSONObject(decRes)
@@ -461,7 +462,8 @@ class Oppadrama : MainAPI() {
                             "Origin" to "https://playhydrax.com",
                             "Referer" to "https://playhydrax.com/"
                         ),
-                        json = JsonAsString(sanitizedPayload)
+                        json = JsonAsString(sanitizedPayload),
+                timeout = 10L
                     ).text
                     decJson = JSONObject(decRes)
                     result = decJson.optJSONObject("result")

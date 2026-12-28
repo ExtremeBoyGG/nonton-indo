@@ -702,7 +702,8 @@ class PusatFilm : MainAPI() {
                     "Origin" to "https://playhydrax.com",
                     "Referer" to "https://playhydrax.com/"
                 ),
-                json = JsonAsString(jsonPayload)
+                json = JsonAsString(jsonPayload),
+                timeout = 10L
             ).text
 
             val decJson = JSONObject(decRes)

@@ -554,7 +554,7 @@ class GfyMultimedx : MainAPI() {
                             isHls -> {
                                 val hlsHeaders = streamHeaders(reqHeaders)
                                 val hasSplitAudio = runCatching {
-                                    app.get(streamUrl, headers = hlsHeaders, timeout = 12L).text
+                                    app.get(streamUrl, headers = hlsHeaders, timeout = 6L).text
                                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
                                 }.getOrDefault(false)
                                 val m3u8Links = if (hasSplitAudio) emptyList() else runCatching {

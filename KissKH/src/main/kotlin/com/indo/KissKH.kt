@@ -150,7 +150,7 @@ class KissKH : MainAPI() {
 
     private suspend fun getKey(epId: String, type: String): String? {
         return runCatching {
-            val raw = app.get("$encDecApi?text=$epId&type=$type", headers = headers, timeout = 15L).text
+            val raw = app.get("$encDecApi?text=$epId&type=$type", headers = headers, timeout = 10L).text
             JSONObject(raw).optString("result").takeIf { it.isNotBlank() }
         }.getOrNull()
     }
@@ -251,7 +251,7 @@ class KissKH : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ) {
         val text = runCatching {
-            app.get(url, headers = reqHeaders, timeout = 15L).text
+            app.get(url, headers = reqHeaders, timeout = 6L).text
         }.getOrNull().orEmpty()
         if (text.contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)) {
             val maxRes = Regex("""RESOLUTION=\d+x(\d+)""").findAll(text)

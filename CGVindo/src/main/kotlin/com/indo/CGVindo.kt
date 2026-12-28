@@ -404,7 +404,8 @@ class CGVindo : MainAPI() {
             var decRes = app.post(
                 "https://enc-dec.app/api/dec-abyss",
                 headers = decHeaders,
-                json = JsonAsString(jsonPayload)
+                json = JsonAsString(jsonPayload),
+                timeout = 10L
             ).text
 
             var decJson = JSONObject(decRes)
@@ -416,7 +417,8 @@ class CGVindo : MainAPI() {
                     decRes = app.post(
                         "https://enc-dec.app/api/dec-abyss",
                         headers = decHeaders,
-                        json = JsonAsString(sanitizedPayload)
+                        json = JsonAsString(sanitizedPayload),
+                timeout = 10L
                     ).text
                     decJson = JSONObject(decRes)
                     result = decJson.optJSONObject("result")
