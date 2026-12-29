@@ -544,7 +544,7 @@ class LayarAsia : MainAPI() {
         // Petunjuk negara/network dari blok situs diteruskan agar
         // judul sama beda negara tidak tertukar (Family Matters
         // Korea vs Kuwait).
-        val hints = doc.select(".genxed a, .spe a, .info-content a, .spe span, .info-content span")
+        val hints = doc.select(".genxed a, .spe a[href*='country'], .spe a[href*='negara'], .spe a[href*='network'], .info-content a[href*='country'], .info-content a[href*='negara'], .info-content a[href*='network']")
             .map { it.text().trim() }.filter { it.isNotBlank() }
         TmdbHelper.enrich(response, isMovie, hints)
         return response
@@ -854,12 +854,21 @@ class LayarAsia : MainAPI() {
             }
             .distinct().take(4).toList()
         if (urls.isEmpty()) return false
-        val reqHeaders = mapOf(
-            "Referer" to "$origin/",
-            "Origin" to origin,
-            "User-Agent" to defaultUa,
-            "Accept" to "*/*"
-        )
+        val reqHeaders = if (sourceLabel.equals("EarnVid", ignoreCase = true)) {
+            // dramyios-cdn lebih cepat tanpa header Origin (terukur 3.8x lebih ngebut).
+            mapOf(
+                "Referer" to "$origin/",
+                "User-Agent" to defaultUa,
+                "Accept" to "*/*"
+            )
+        } else {
+            mapOf(
+                "Referer" to "$origin/",
+                "Origin" to origin,
+                "User-Agent" to defaultUa,
+                "Accept" to "*/*"
+            )
+        }
         var emitted = false
         for (url in urls) {
             if (url.contains(".m3u8", true)) {

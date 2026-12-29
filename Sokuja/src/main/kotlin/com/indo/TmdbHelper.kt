@@ -243,7 +243,7 @@ object TmdbHelper {
     // Family Matters Korea (Coupang) vs Family Matters Kuwait.
     private fun originHint(hints: List<String>): String? {
         val text = hints.joinToString(" ").lowercase()
-            .replace(Regex("""(?:dubbing|sulih\s+suara|bahasa|teks|sub(?:title)?)\s+(?:indonesia|indo|malay|malaysia|english|inggris)"""), " ")
+            .replace(Regex("""(?:dubbing|sulih\s+suara|bahasa|teks|audio|sub(?:title)?)\s*[:\-]?\s*(?:indonesia|indo|malay|malaysia|english|inggris)"""), " ")
             .replace(Regex("""(?:indo|malay)\s+(?:dub|sub)"""), " ")
             .replace(Regex("""\bsub\s+id\b"""), " ")
         val rules = listOf(
