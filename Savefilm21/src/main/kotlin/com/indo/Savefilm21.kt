@@ -345,6 +345,58 @@ class Savefilm21 : MainAPI() {
         return true
     }
 
+    private fun sanitizeAbyssPayload(enc: String): String? {
+        return try {
+            val rawBytes = android.util.Base64.decode(enc, android.util.Base64.DEFAULT)
+            val rawJsonStr = String(rawBytes, Charsets.ISO_8859_1)
+            val json = org.json.JSONObject(rawJsonStr)
+            val userId = json.optString("user_id")
+            val slug = json.optString("slug")
+            val md5Id = json.optString("md5_id")
+            val mediaStr = json.optString("media")
+            if (userId.isBlank() || slug.isBlank() || md5Id.isBlank() || mediaStr.isBlank()) return null
+
+            val keyStr = "$userId:$slug:$md5Id"
+            val md5 = java.security.MessageDigest.getInstance("MD5").digest(keyStr.toByteArray(Charsets.UTF_8))
+            val md5Hex = md5.joinToString("") { "%02x".format(it) }
+            val keyBytes = md5Hex.toByteArray(Charsets.UTF_8)
+            val ivBytes = keyBytes.copyOfRange(0, 16)
+
+            val mediaBytes = ByteArray(mediaStr.length) { mediaStr[it].code.toByte() }
+            val cipher = javax.crypto.Cipher.getInstance("AES/CTR/NoPadding")
+            val keySpec = javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
+            val ivSpec = javax.crypto.spec.IvParameterSpec(ivBytes)
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, keySpec, ivSpec)
+            val decryptedJsonStr = String(cipher.doFinal(mediaBytes), Charsets.UTF_8)
+
+            val mediaObj = org.json.JSONObject(decryptedJsonStr)
+            val mp4 = mediaObj.optJSONObject("mp4") ?: return null
+            val sources = mp4.optJSONArray("sources") ?: return null
+            val newSources = org.json.JSONArray()
+            for (i in 0 until sources.length()) {
+                val src = sources.optJSONObject(i) ?: continue
+                if (src.has("sub") && src.optString("sub").isNotBlank()) {
+                    newSources.put(src)
+                }
+            }
+            if (newSources.length() == 0) return null
+            mp4.put("sources", newSources)
+
+            val newMediaStr = mediaObj.toString()
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, keySpec, ivSpec)
+            val reEncryptedBytes = cipher.doFinal(newMediaStr.toByteArray(Charsets.UTF_8))
+            val reEncryptedBin = StringBuilder(reEncryptedBytes.size)
+            for (b in reEncryptedBytes) {
+                reEncryptedBin.append((b.toInt() and 0xFF).toChar())
+            }
+            json.put("media", reEncryptedBin.toString())
+            val finalJsonBytes = json.toString().toByteArray(Charsets.ISO_8859_1)
+            android.util.Base64.encodeToString(finalJsonBytes, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun extractAbyss(
         embedUrl: String,
         refererUrl: String,
@@ -356,7 +408,7 @@ class Savefilm21 : MainAPI() {
             val page = app.get(normEmbed, headers = headers + mapOf("Referer" to refererUrl), timeout = 20L).text
             val enc = Regex("""const\s+datas\s*=\s*"([^"]*)"""").find(page)?.groupValues?.getOrNull(1) ?: return false
             extractAbyssSubtitles(enc, subtitleCallback)
-            val decRes = app.post(
+            val decRes = runCatching { app.post(
                 "https://enc-dec.app/api/dec-abyss",
                 headers = mapOf(
                     "User-Agent" to userAgent,
@@ -367,8 +419,26 @@ class Savefilm21 : MainAPI() {
                 ),
                 json = JsonAsString(JSONObject().put("text", enc).toString()),
                 timeout = 10L
-            ).text
-            val sources = JSONObject(decRes).optJSONObject("result")?.optJSONArray("sources") ?: return false
+            ).text }.getOrNull().orEmpty()
+            val decJson0 = runCatching { org.json.JSONObject(decRes) }.getOrNull() ?: return false
+            var resultObj = decJson0.optJSONObject("result")
+            if (resultObj == null || decJson0.optInt("status") != 200) {
+                val sanitizedEnc = sanitizeAbyssPayload(enc) ?: return false
+                val decRes2 = runCatching { app.post(
+                "https://enc-dec.app/api/dec-abyss",
+                headers = mapOf(
+                    "User-Agent" to userAgent,
+                    "Accept" to "*/*",
+                    "Content-Type" to "application/json",
+                    "Origin" to "https://playhydrax.com",
+                    "Referer" to "https://playhydrax.com/"
+                ),
+                json = JsonAsString(JSONObject().put("text", sanitizedEnc).toString()),
+                timeout = 10L
+            ).text }.getOrNull().orEmpty()
+                resultObj = runCatching { org.json.JSONObject(decRes2).optJSONObject("result") }.getOrNull()
+            }
+            val sources = resultObj?.optJSONArray("sources") ?: return false
             val embedOrigin = runCatching {
                 URI(embedUrl).let { "${it.scheme}://${it.host}/" }
             }.getOrDefault("https://abyssplayer.com/")

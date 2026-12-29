@@ -214,10 +214,14 @@ class PencuriMovie : MainAPI() {
                     ).findAll(pHtml.replace("\\/", "/")).map { it.value }.distinct().take(6).toList()
                     for (mirror in mirrors) {
                         runCatching {
-                            if (mirror.contains("voe.", true)) {
-                                extractVoe(mirror, embedUrl, counting)
-                            } else {
-                                loadExtractor(mirror, embedUrl, subtitleCallback, counting)
+                            when {
+                                mirror.contains("voe.", true) -> extractVoe(mirror, embedUrl, counting)
+                                mirror.contains("hgcloud", true) || mirror.contains("streamhg", true) ||
+                                    mirror.contains("vibuxer", true) || mirror.contains("ghbrisk", true) ->
+                                    extractStreamHg(mirror, embedUrl, counting)
+                                mirror.contains("morencius", true) ->
+                                    extractPackedMedia(mirror, embedUrl, counting, sourceLabel = "EarnVid")
+                                else -> loadExtractor(mirror, embedUrl, subtitleCallback, counting)
                             }
                         }
                     }
@@ -337,6 +341,98 @@ class PencuriMovie : MainAPI() {
             M3u8Helper.generateM3u8(sourceName, url, referer = referer, headers = reqHeaders)
                 .filterNot { it.url.contains("iframes-", ignoreCase = true) }
                 .forEach(callback)
+        }
+    }
+
+    private suspend fun extractStreamHg(
+        embedUrl: String,
+        refererUrl: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val code = Regex("""/(?:e|embed|d|v)/([A-Za-z0-9_-]+)""")
+            .find(embedUrl)?.groupValues?.getOrNull(1)
+        val candidates = if (code != null) {
+            listOf("https://vibuxer.com/e/$code", "https://ghbrisk.com/e/$code", embedUrl).distinct()
+        } else listOf(embedUrl)
+        for (candidate in candidates) {
+            if (extractPackedMedia(candidate, refererUrl, callback, sourceLabel = "StreamHG")) return true
+        }
+        return false
+    }
+
+    private suspend fun extractPackedMedia(
+        embedUrl: String,
+        refererUrl: String,
+        callback: (ExtractorLink) -> Unit,
+        sourceLabel: String = name
+    ): Boolean {
+        val html = runCatching {
+            app.get(embedUrl, headers = headers + mapOf("Referer" to refererUrl), timeout = 15L).text
+        }.getOrNull() ?: return false
+        val combined = buildString {
+            append(html)
+            Regex("""eval\(function\(p,a,c,k,e,[dr]\)\{[\s\S]*?\.split\('\|'\)(?:,0,\{\})?\)\)""")
+                .findAll(html).forEach { m ->
+                    unpackPacker(m.value)?.let { append('\n').append(it) }
+                }
+        }.replace("\\/", "/")
+        val origin = runCatching { URI(embedUrl).let { "${it.scheme}://${it.host}" } }.getOrDefault(embedUrl)
+        val urls = Regex("""https?://[^"'\\\s<>]+?(?:\.m3u8|\.mp4)(?:\?[^"'\\\s<>]*)?""", RegexOption.IGNORE_CASE)
+            .findAll(combined).map { it.value }
+            .filterNot {
+                val lower = it.lowercase()
+                lower.contains("test-videos.co.uk") ||
+                    lower.contains("bigbuckbunny") ||
+                    lower.contains("iframes-")
+            }
+            .distinct().take(4).toList()
+        if (urls.isEmpty()) return false
+        val reqHeaders = mapOf(
+            "Referer" to "$origin/", "Origin" to origin,
+            "User-Agent" to (headers["User-Agent"] ?: "Mozilla/5.0"),
+            "Accept" to "*/*"
+        )
+        var emitted = false
+        for (url in urls) {
+            if (url.contains(".m3u8", true)) {
+                emitM3u8Safely(sourceLabel, url, "$origin/", reqHeaders, callback)
+                emitted = true
+            } else {
+                callback(
+                    newExtractorLink(sourceLabel, sourceLabel, url, type = ExtractorLinkType.VIDEO) {
+                        this.quality = Qualities.Unknown.value
+                        this.referer = "$origin/"
+                        this.headers = reqHeaders
+                    }
+                )
+                emitted = true
+            }
+        }
+        return emitted
+    }
+
+    private fun unpackPacker(packed: String): String? {
+        val match = Regex(
+            """\}\('(.*)',\s*(\d+),\s*(\d+),\s*'(.*?)'\.split\('\|'\)""",
+            RegexOption.DOT_MATCHES_ALL
+        ).find(packed) ?: return null
+        val payload = match.groupValues[1]
+        val radix = match.groupValues[2].toIntOrNull() ?: return null
+        val symtab = match.groupValues[4].split('|')
+        if (radix < 2 || radix > 62) return null
+        val alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        fun parseToken(token: String): Int {
+            var num = 0
+            for (ch in token) {
+                val idx = alphabet.indexOf(ch)
+                if (idx < 0 || idx >= radix) return -1
+                num = num * radix + idx
+            }
+            return num
+        }
+        return Regex("""\b\w+\b""").replace(payload) { mr ->
+            val idx = parseToken(mr.value)
+            if (idx in symtab.indices && symtab[idx].isNotEmpty()) symtab[idx] else mr.value
         }
     }
 }

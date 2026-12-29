@@ -340,6 +340,12 @@ class IndoXXIdlix : MainAPI() {
                     src.contains("abyssplayer") || src.contains("hydrax") ||
                         src.contains("abyss.to") || src.contains("playhydrax") ->
                         extractAbyss(src, data, dedupSubs, counting)
+                    src.contains("hgcloud", true) || src.contains("streamhg", true) ||
+                        src.contains("vibuxer", true) || src.contains("ghbrisk", true) ||
+                        src.contains("dhcplay", true) ->
+                        extractStreamHg(src, data, counting)
+                    src.contains("morencius", true) ->
+                        extractPackedMedia(src, data, counting, sourceLabel = "EarnVid")
                     else -> {
                         val before = seenLinks.size
                         loadExtractor(src, data, dedupSubs, counting)
@@ -356,6 +362,58 @@ class IndoXXIdlix : MainAPI() {
         return true
     }
 
+    private fun sanitizeAbyssPayload(enc: String): String? {
+        return try {
+            val rawBytes = android.util.Base64.decode(enc, android.util.Base64.DEFAULT)
+            val rawJsonStr = String(rawBytes, Charsets.ISO_8859_1)
+            val json = org.json.JSONObject(rawJsonStr)
+            val userId = json.optString("user_id")
+            val slug = json.optString("slug")
+            val md5Id = json.optString("md5_id")
+            val mediaStr = json.optString("media")
+            if (userId.isBlank() || slug.isBlank() || md5Id.isBlank() || mediaStr.isBlank()) return null
+
+            val keyStr = "$userId:$slug:$md5Id"
+            val md5 = java.security.MessageDigest.getInstance("MD5").digest(keyStr.toByteArray(Charsets.UTF_8))
+            val md5Hex = md5.joinToString("") { "%02x".format(it) }
+            val keyBytes = md5Hex.toByteArray(Charsets.UTF_8)
+            val ivBytes = keyBytes.copyOfRange(0, 16)
+
+            val mediaBytes = ByteArray(mediaStr.length) { mediaStr[it].code.toByte() }
+            val cipher = javax.crypto.Cipher.getInstance("AES/CTR/NoPadding")
+            val keySpec = javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
+            val ivSpec = javax.crypto.spec.IvParameterSpec(ivBytes)
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, keySpec, ivSpec)
+            val decryptedJsonStr = String(cipher.doFinal(mediaBytes), Charsets.UTF_8)
+
+            val mediaObj = org.json.JSONObject(decryptedJsonStr)
+            val mp4 = mediaObj.optJSONObject("mp4") ?: return null
+            val sources = mp4.optJSONArray("sources") ?: return null
+            val newSources = org.json.JSONArray()
+            for (i in 0 until sources.length()) {
+                val src = sources.optJSONObject(i) ?: continue
+                if (src.has("sub") && src.optString("sub").isNotBlank()) {
+                    newSources.put(src)
+                }
+            }
+            if (newSources.length() == 0) return null
+            mp4.put("sources", newSources)
+
+            val newMediaStr = mediaObj.toString()
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, keySpec, ivSpec)
+            val reEncryptedBytes = cipher.doFinal(newMediaStr.toByteArray(Charsets.UTF_8))
+            val reEncryptedBin = StringBuilder(reEncryptedBytes.size)
+            for (b in reEncryptedBytes) {
+                reEncryptedBin.append((b.toInt() and 0xFF).toChar())
+            }
+            json.put("media", reEncryptedBin.toString())
+            val finalJsonBytes = json.toString().toByteArray(Charsets.ISO_8859_1)
+            android.util.Base64.encodeToString(finalJsonBytes, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun extractAbyss(
         embedUrl: String,
         refererUrl: String,
@@ -367,7 +425,7 @@ class IndoXXIdlix : MainAPI() {
             val page = app.get(normEmbed, headers = headers + mapOf("Referer" to refererUrl), timeout = 20L).text
             val enc = Regex("""const\s+datas\s*=\s*"([^"]*)"""").find(page)?.groupValues?.getOrNull(1) ?: return false
             extractAbyssSubtitles(enc, subtitleCallback)
-            val decRes = app.post(
+            val decRes = runCatching { app.post(
                 "https://enc-dec.app/api/dec-abyss",
                 headers = mapOf(
                     "User-Agent" to userAgent,
@@ -378,8 +436,26 @@ class IndoXXIdlix : MainAPI() {
                 ),
                 json = JsonAsString(JSONObject().put("text", enc).toString()),
                 timeout = 10L
-            ).text
-            val sources = JSONObject(decRes).optJSONObject("result")?.optJSONArray("sources") ?: return false
+            ).text }.getOrNull().orEmpty()
+            val decJson0 = runCatching { org.json.JSONObject(decRes) }.getOrNull() ?: return false
+            var resultObj = decJson0.optJSONObject("result")
+            if (resultObj == null || decJson0.optInt("status") != 200) {
+                val sanitizedEnc = sanitizeAbyssPayload(enc) ?: return false
+                val decRes2 = runCatching { app.post(
+                "https://enc-dec.app/api/dec-abyss",
+                headers = mapOf(
+                    "User-Agent" to userAgent,
+                    "Accept" to "*/*",
+                    "Content-Type" to "application/json",
+                    "Origin" to "https://playhydrax.com",
+                    "Referer" to "https://playhydrax.com/"
+                ),
+                json = JsonAsString(JSONObject().put("text", sanitizedEnc).toString()),
+                timeout = 10L
+            ).text }.getOrNull().orEmpty()
+                resultObj = runCatching { org.json.JSONObject(decRes2).optJSONObject("result") }.getOrNull()
+            }
+            val sources = resultObj?.optJSONArray("sources") ?: return false
             val embedOrigin = runCatching {
                 URI(normEmbed).let { "${it.scheme}://${it.host}/" }
             }.getOrDefault("https://abyssplayer.com/")
@@ -475,14 +551,31 @@ class IndoXXIdlix : MainAPI() {
         }
     }
 
-    private suspend fun extractPackedMedia(
+    private suspend fun extractStreamHg(
         embedUrl: String,
         refererUrl: String,
         callback: (ExtractorLink) -> Unit
-    ) {
+    ): Boolean {
+        val code = Regex("""/(?:e|embed|d|v)/([A-Za-z0-9_-]+)""")
+            .find(embedUrl)?.groupValues?.getOrNull(1)
+        val candidates = if (code != null) {
+            listOf("https://vibuxer.com/e/$code", "https://ghbrisk.com/e/$code", embedUrl).distinct()
+        } else listOf(embedUrl)
+        for (candidate in candidates) {
+            if (extractPackedMedia(candidate, refererUrl, callback, sourceLabel = "StreamHG")) return true
+        }
+        return false
+    }
+
+    private suspend fun extractPackedMedia(
+        embedUrl: String,
+        refererUrl: String,
+        callback: (ExtractorLink) -> Unit,
+        sourceLabel: String = name
+    ): Boolean {
         val html = runCatching {
             app.get(embedUrl, headers = headers + mapOf("Referer" to refererUrl), timeout = 20L).text
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return false
         val combined = buildString {
             append(html)
             Regex("""eval\(function\(p,a,c,k,e,[dr]\)\{[\s\S]*?\.split\('\|'\)(?:,0,\{\})?\)\)""")
@@ -500,22 +593,27 @@ class IndoXXIdlix : MainAPI() {
                     lower.contains("iframes-")
             }
             .distinct().take(4).toList()
+        if (urls.isEmpty()) return false
         val reqHeaders = mapOf(
             "Referer" to "$origin/", "Origin" to origin, "User-Agent" to userAgent, "Accept" to "*/*"
         )
+        var emitted = false
         for (url in urls) {
             if (url.contains(".m3u8", true)) {
-                emitM3u8Safely(name, url, "$origin/", reqHeaders, callback)
+                emitM3u8Safely(sourceLabel, url, "$origin/", reqHeaders, callback)
+                emitted = true
             } else {
                 callback(
-                    newExtractorLink(name, name, url, type = ExtractorLinkType.VIDEO) {
+                    newExtractorLink(sourceLabel, sourceLabel, url, type = ExtractorLinkType.VIDEO) {
                         this.quality = Qualities.Unknown.value
                         this.referer = "$origin/"
                         this.headers = reqHeaders
                     }
                 )
+                emitted = true
             }
         }
+        return emitted
     }
 
     private fun unpackPacker(packed: String): String? {
