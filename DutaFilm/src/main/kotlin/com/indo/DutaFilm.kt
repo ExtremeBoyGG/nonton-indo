@@ -259,10 +259,11 @@ class DutaFilm : MainAPI() {
             .put("detailUrl", url)
             .toString()
 
+        val firstEpText = episodeEls.firstOrNull()?.text()?.trim().orEmpty()
         val isMovie = episodeEls.size <= 1 && (
             episodeEls.isEmpty() ||
-                episodeEls.first()!!.text().trim().equals("unnamed", true) ||
-                episodeEls.first()!!.text().trim().equals("full", true) ||
+                firstEpText.equals("unnamed", true) ||
+                firstEpText.equals("full", true) ||
                 doc.selectFirst("[itemtype*='schema.org/Movie']") != null
             )
 

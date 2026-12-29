@@ -387,11 +387,19 @@ class PencuriMovie : MainAPI() {
             }
             .distinct().take(4).toList()
         if (urls.isEmpty()) return false
-        val reqHeaders = mapOf(
-            "Referer" to "$origin/", "Origin" to origin,
-            "User-Agent" to (headers["User-Agent"] ?: "Mozilla/5.0"),
-            "Accept" to "*/*"
-        )
+        val reqHeaders = if (sourceLabel.equals("EarnVid", ignoreCase = true)) {
+            mapOf(
+                "Referer" to "$origin/",
+                "User-Agent" to (headers["User-Agent"] ?: "Mozilla/5.0"),
+                "Accept" to "*/*"
+            )
+        } else {
+            mapOf(
+                "Referer" to "$origin/", "Origin" to origin,
+                "User-Agent" to (headers["User-Agent"] ?: "Mozilla/5.0"),
+                "Accept" to "*/*"
+            )
+        }
         var emitted = false
         for (url in urls) {
             if (url.contains(".m3u8", true)) {

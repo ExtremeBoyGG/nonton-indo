@@ -510,7 +510,7 @@ class CGVindo : MainAPI() {
 
     private suspend fun extractVidhide(url: String, referer: String, callback: (ExtractorLink) -> Unit) {
         try {
-            val html = app.get(url, referer = referer).text
+            val html = app.get(url, referer = referer, timeout = 12L).text
             val packed = Regex(
                 """eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*d\s*\)\s*\{[\s\S]*?\}\s*\(\s*'((?:[^'\\]|\\.)*+)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'([^']+)'\s*\.split\s*\(\s*'\|\s*'\s*\)\s*\)""",
                 RegexOption.IGNORE_CASE
