@@ -296,22 +296,23 @@ object TmdbHelper {
             // mencoba lagi, bukan terkunci null selamanya.
             return null
         }
-        // Fallback khusus serial (!isMovie): bila situs hanya menulis angka
-        // musim di akhir judul tanpa kata "Season" (mis. "Good Partner 2",
-        // "Squid Game 2", "Family Matters 2", "Weak Hero Class 2"), coba
-        // lepaskan suffix angka/Class itu HANYA bila judul penuh gagal
-        // dan wajib lolos verifikasi season_number == N di TMDB.
-        if (result == null && !isMovie && season == null) {
-            val suffixMatch = Regex("""(?i)^(.+?)\s+(?:class|part|cour|vol\.?)\s*0*(\d{1,2})\s*$""").find(cleanTitle)
+        // Fallback khusus serial (!isMovie): bila situs menulis "Part 2",
+        // "Class 2", "Vol. 2", atau angka musim di akhir judul tanpa kata
+        // "Season" (mis. "Family Matters Part 2 (2026)" vs series Kuwait
+        // "Family Matters" 2026 S1), verifikasi dulu lewat season_number == N
+        // di TMDB sebelum menerima hasil judul tanpa musim.
+        val partMatch = if (!isMovie && season == null) {
+            Regex("""(?i)^(.+?)\s+(?:class|part|cour|vol\.?|book|chapter)\s*0*(\d{1,2})\s*$""").find(cleanTitle)
                 ?: Regex("""^(.+?)\s+([2-9]|1\d)\s*$""").find(cleanTitle)
-            if (suffixMatch != null) {
-                val baseTitle = suffixMatch.groupValues[1].trim().trim('-', ':', ' ')
-                val guessedSeason = suffixMatch.groupValues[2].toIntOrNull()?.takeIf { it in 2..19 }
-                if (baseTitle.isNotBlank() && normalize(baseTitle).isNotBlank() && guessedSeason != null) {
-                    result = runCatching {
-                        fetchMetadata(baseTitle, false, year, guessedSeason, originHint, requireSeason = true)
-                    }.getOrNull()
-                }
+        } else null
+        if (partMatch != null) {
+            val baseTitle = partMatch.groupValues[1].trim().trim('-', ':', ' ')
+            val guessedSeason = partMatch.groupValues[2].toIntOrNull()?.takeIf { it in 2..19 }
+            if (baseTitle.isNotBlank() && normalize(baseTitle).isNotBlank() && guessedSeason != null) {
+                val seasonHit = runCatching {
+                    fetchMetadata(baseTitle, false, year, guessedSeason, originHint, requireSeason = true)
+                }.getOrNull()
+                if (seasonHit != null) result = seasonHit
             }
         }
         if (cache.size > 500) cache.clear()
@@ -646,6 +647,8 @@ object TmdbHelper {
         if (countries == null || countries.length() == 0) return true
         val accepted = when (originHint) {
             "CN" -> setOf("CN", "TW", "HK")
+            "GB" -> setOf("GB", "US")
+            "US" -> setOf("US", "GB")
             else -> setOf(originHint)
         }
         return (0 until countries.length()).any { countries.optString(it) in accepted }

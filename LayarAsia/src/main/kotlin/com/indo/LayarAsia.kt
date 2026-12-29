@@ -544,7 +544,7 @@ class LayarAsia : MainAPI() {
         // Petunjuk negara/network dari blok situs diteruskan agar
         // judul sama beda negara tidak tertukar (Family Matters
         // Korea vs Kuwait).
-        val hints = doc.select(".genxed a, .spe a, .info-content a")
+        val hints = doc.select(".genxed a, .spe a, .info-content a, .spe span, .info-content span")
             .map { it.text().trim() }.filter { it.isNotBlank() }
         TmdbHelper.enrich(response, isMovie, hints)
         return response
