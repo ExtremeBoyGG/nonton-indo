@@ -20,7 +20,7 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 class Dutafilm21 : MainAPI() {
-    override var mainUrl = "http://178.62.39.119"
+    override var mainUrl = "http://188.166.171.184"
     override var name = "Dutafilm 21"
     override val hasMainPage = true
     override var lang = "id"
@@ -79,7 +79,8 @@ class Dutafilm21 : MainAPI() {
     private fun toSearchResponse(element: Element): SearchResponse? {
         val linkEl = element.selectFirst("h2.entry-title a, .entry-title a, .content-thumbnail a, a[href]") ?: return null
         val href = fixUrlNull(linkEl.attr("href")) ?: return null
-        if (!href.contains("178.62.39.119") && !href.contains("dutafilm", ignoreCase = true)) return null
+        val currentHost = mainUrl.substringAfter("://").substringBefore("/")
+        if (!href.contains(currentHost) && !href.contains("188.166.171.184") && !href.contains("178.62.39.119") && !href.contains("dutafilm", ignoreCase = true)) return null
 
         val rawTitle = element.selectFirst(".entry-title a, .entry-title")?.text()?.trim()?.ifBlank { null }
             ?: linkEl.attr("title").trim().ifBlank { null }
@@ -273,7 +274,8 @@ class Dutafilm21 : MainAPI() {
                 headers = mapOf(
                     "User-Agent" to userAgent,
                     "Referer" to "$mainUrl/"
-                )
+                ),
+                timeout = 12L
             ).text
 
             val aaScript = Regex("""<script[^>]*>\s*(ﾟωﾟﾉ[\s\S]*?)</script>""")
@@ -300,7 +302,8 @@ class Dutafilm21 : MainAPI() {
                     "X-Nc" to nc,
                     "X-Sg" to sg
                 ),
-                requestBody = kaken.toRequestBody("text/plain; charset=utf-8".toMediaType())
+                requestBody = kaken.toRequestBody("text/plain; charset=utf-8".toMediaType()),
+                timeout = 12L
             ).text.trim()
 
             val jsonText = if (rawResp.startsWith("{")) {

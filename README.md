@@ -62,7 +62,7 @@
 | <img src=".github/assets/icons/DramaIDNimegami.svg" width="20" height="20"> DramaID Nimegami | [dramaid.nimegami.id](https://dramaid.nimegami.id) | ✅ Stable |
 | <img src=".github/assets/icons/Dubbindo.png" width="20" height="20"> Dubbindo | [www.dubbindo.site](https://www.dubbindo.site) | ✅ Stable |
 | <img src=".github/assets/icons/DutaFilm.png" width="20" height="20"> DutaFilm | [dutafilm.in](https://dutafilm.in) | ✅ Stable |
-| <img src=".github/assets/icons/Dutafilm21.png" width="20" height="20"> Dutafilm 21 | [178.62.39.119](http://178.62.39.119) | ✅ Stable |
+| <img src=".github/assets/icons/Dutafilm21.png" width="20" height="20"> Dutafilm 21 | [188.166.171.184](http://188.166.171.184) | ✅ Stable |
 | <img src=".github/assets/icons/Dutamovie21.png" width="20" height="20"> Dutamovie21 | [dutamovie21.stream](https://dutamovie21.stream) | ✅ Stable |
 | <img src=".github/assets/icons/Filem21.png" width="20" height="20"> Filem21 | [tv14.filem21.net](https://tv14.filem21.net) | ✅ Stable |
 | <img src=".github/assets/icons/Filmapik.webp" width="20" height="20"> Filmapik | [filmapik.college](https://filmapik.college) | ✅ Stable |
@@ -92,7 +92,7 @@
 | <img src=".github/assets/icons/Otakudesu.png" width="20" height="20"> Otakudesu | [otakudesu.host](https://otakudesu.host) | ✅ Stable |
 | <img src=".github/assets/icons/PencuriMovie.ico" width="20" height="20"> PencuriMovie | [pencurimovie.cfd](https://pencurimovie.cfd) | ✅ Stable |
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
-| <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.icu](https://pusatmovie21.icu) | ✅ Stable |
+| <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.baby](https://pusatmovie21.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Rebahin.png" width="20" height="20"> Rebahin | [rebahin21.media](https://rebahin21.media) | ✅ Stable |
 | <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.baby](https://sarangfilm.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new14.savefilm21info.com](https://new14.savefilm21info.com) | ✅ Stable |

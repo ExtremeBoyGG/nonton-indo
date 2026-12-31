@@ -18,12 +18,12 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import java.net.URLEncoder
 
-// PusatMovie21 (pusatmovie21.icu, tema Muvipro WordPress).
+// PusatMovie21 (pusatmovie21.baby, tema Muvipro WordPress).
 // Katalog situs ditampilkan apa adanya tanpa penyaringan.
 // Pemutar dimuat lewat AJAX tema (action=muvipro_player_content, tab p1..p5:
 // morencius packed HLS, Abyss/HydraX, dan mirror lain).
 class PusatMovie21 : MainAPI() {
-    override var mainUrl = "https://pusatmovie21.icu"
+    override var mainUrl = "https://pusatmovie21.baby"
     override var name = "PusatMovie21"
     override val hasMainPage = true
     override var lang = "id"
@@ -563,9 +563,14 @@ class PusatMovie21 : MainAPI() {
                     lower.contains("iframes-")
             }
             .distinct().take(4).toList()
-        val reqHeaders = mapOf(
-            "Referer" to "$origin/", "Origin" to origin, "User-Agent" to userAgent, "Accept" to "*/*"
-        )
+        val reqHeaders = buildMap {
+            put("Referer", "$origin/")
+            if (!origin.contains("morencius", ignoreCase = true)) {
+                put("Origin", origin)
+            }
+            put("User-Agent", userAgent)
+            put("Accept", "*/*")
+        }
         for (url in urls) {
             if (url.contains(".m3u8", true)) {
                 emitM3u8Safely(name, url, "$origin/", reqHeaders, callback)
