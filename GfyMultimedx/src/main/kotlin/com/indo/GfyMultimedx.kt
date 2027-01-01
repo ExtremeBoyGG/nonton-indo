@@ -497,9 +497,17 @@ class GfyMultimedx : MainAPI() {
 
         // 2. Extract video from data-gfy-deferred-source. The POST is a
         // Laravel endpoint: without X-XSRF-TOKEN (the URL-decoded
-        // XSRF-TOKEN cookie) it answers 419.
+        // XSRF-TOKEN cookie) / X-CSRF-TOKEN it answers 419.
         val video = doc.selectFirst("video[data-gfy-deferred-source]")
         val deferredSource = video?.attr("data-gfy-deferred-source")
+        val deferredCsrf = video?.attr("data-gfy-deferred-csrf")?.trim()?.ifBlank { null }
+        if (doc.getElementById("gfy-playback-challenge-config") != null) {
+            throw ErrorLoadingException(
+                "GfyMultimedx mewajibkan verifikasi keamanan (Turnstile) setiap kali memutar video, " +
+                    "sehingga tidak bisa diputar otomatis di CloudStream. " +
+                    "Silakan tonton langsung di browser (gfymultimedx.online) atau gunakan sumber lain."
+            )
+        }
 
         if (!deferredSource.isNullOrBlank()) {
             val endpoint = fixUrl(deferredSource)
@@ -527,6 +535,7 @@ class GfyMultimedx : MainAPI() {
                         "User-Agent" to (reqHeaders["User-Agent"] ?: headers.getValue("User-Agent"))
                     )
                     if (!xsrf.isNullOrBlank()) postHeaders["X-XSRF-TOKEN"] = xsrf
+                    if (!deferredCsrf.isNullOrBlank()) postHeaders["X-CSRF-TOKEN"] = deferredCsrf
                     val postResp = app.post(
                         endpoint,
                         headers = postHeaders,
