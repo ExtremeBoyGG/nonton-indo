@@ -56,6 +56,7 @@
 | <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
 | <img src=".github/assets/icons/DrakorID.png" width="20" height="20"> DrakorID Biru | [drakorid.bar](https://drakorid.bar) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTop.png" width="20" height="20"> DrakorID Hijau | [indo.drakor-id.top](https://indo.drakor-id.top) | ✅ Stable |
+| <img src=".github/assets/icons/DrakorIDMy.png" width="20" height="20"> DrakorID My | [drakorid.my.id](https://drakorid.my.id) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorKita.png" width="20" height="20"> DrakorKita | [drakor.kita.mobi](https://drakor.kita.mobi) | ✅ Stable |
 | <img src=".github/assets/icons/Dramacool9.webp" width="20" height="20"> Dramacool9 | [dramacool9.com.ro](https://dramacool9.com.ro) | ✅ Stable |
 | <img src=".github/assets/icons/DramaEncode.jpg" width="20" height="20"> DramaEncode | [dramaencode.autos](https://dramaencode.autos) | ✅ Stable |
