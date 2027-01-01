@@ -338,17 +338,22 @@ class Dutafilm21 : MainAPI() {
                     val isHls = type == "hls" || file.contains("/hls/") || file.contains(".m3u8", ignoreCase = true)
 
                     if (isHls) {
-                        val links = runCatching {
+                        val hlsHeaders = mapOf(
+                            "Referer" to "$embedOrigin/",
+                            "Origin" to embedOrigin,
+                            "User-Agent" to userAgent,
+                            "Accept" to "*/*"
+                        )
+                        val hasSplitAudio = runCatching {
+                            app.get(file, headers = hlsHeaders, timeout = 6L).text
+                                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+                        }.getOrDefault(false)
+                        val links = if (hasSplitAudio) emptyList() else runCatching {
                             M3u8Helper.generateM3u8(
                                 source = name,
                                 streamUrl = file,
                                 referer = "$embedOrigin/",
-                                headers = mapOf(
-                                    "Referer" to "$embedOrigin/",
-                                    "Origin" to embedOrigin,
-                                    "User-Agent" to userAgent,
-                                    "Accept" to "*/*"
-                                )
+                                headers = hlsHeaders
                             )
                         }.getOrDefault(emptyList())
 
@@ -358,10 +363,7 @@ class Dutafilm21 : MainAPI() {
                             callback(
                                 newExtractorLink(name, "$name $label", file, type = ExtractorLinkType.M3U8) {
                                     this.referer = "$embedOrigin/"
-                                    this.headers = mapOf(
-                                        "Referer" to "$embedOrigin/",
-                                        "Origin" to embedOrigin
-                                    )
+                                    this.headers = hlsHeaders
                                 }
                             )
                         }

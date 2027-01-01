@@ -281,7 +281,11 @@ class DramaEncode : MainAPI() {
                 "Accept" to "*/*"
             )
             if (isHls) {
-                val parsed = try {
+                val hasSplitAudio = runCatching {
+                    app.get(stream, headers = linkHeaders, timeout = 6L).text
+                        .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+                }.getOrDefault(false)
+                val parsed = if (hasSplitAudio) emptyList() else try {
                     M3u8Helper.generateM3u8("$name $resLabel", stream, "$embedOrigin/", headers = linkHeaders)
                 } catch (_: Exception) {
                     emptyList()

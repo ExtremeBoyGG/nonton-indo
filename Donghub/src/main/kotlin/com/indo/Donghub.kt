@@ -224,19 +224,26 @@ class Donghub : MainAPI() {
                 ?: Regex(""""url":\s*"([^"]+\.m3u8[^"]*)"""").find(metaText)?.groupValues?.getOrNull(1)
                 ?: return
 
-            val links = M3u8Helper.generateM3u8(
-                source = "Dailymotion",
-                streamUrl = m3u8Url,
-                referer = "https://www.dailymotion.com/",
-                headers = mapOf("Referer" to "https://www.dailymotion.com/")
-            )
+            val dmHeaders = mapOf("Referer" to "https://www.dailymotion.com/")
+            val hasSplitAudio = runCatching {
+                app.get(m3u8Url, headers = dmHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val links = if (hasSplitAudio) emptyList() else runCatching {
+                M3u8Helper.generateM3u8(
+                    source = "Dailymotion",
+                    streamUrl = m3u8Url,
+                    referer = "https://www.dailymotion.com/",
+                    headers = dmHeaders
+                )
+            }.getOrDefault(emptyList())
             if (links.isNotEmpty()) {
                 links.forEach { callback(it) }
             } else {
                 callback(
-                    newExtractorLink("Dailymotion", "Dailymotion", m3u8Url) {
+                    newExtractorLink("Dailymotion", "Dailymotion", m3u8Url, type = ExtractorLinkType.M3U8) {
                         this.referer = "https://www.dailymotion.com/"
-                        this.type = ExtractorLinkType.M3U8
+                        this.headers = dmHeaders
                     }
                 )
             }

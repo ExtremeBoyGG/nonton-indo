@@ -212,7 +212,11 @@ class Dramacool9 : MainAPI() {
         )
         val isHls = json.optString("type").equals("hls", true) || streamUrl.contains("m3u8", true)
         if (isHls) {
-            val parsed = try {
+            val hasSplitAudio = runCatching {
+                app.get(streamUrl, headers = linkHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val parsed = if (hasSplitAudio) emptyList() else try {
                 M3u8Helper.generateM3u8(name, streamUrl, "$mainUrl/", headers = linkHeaders)
             } catch (_: Exception) {
                 emptyList()

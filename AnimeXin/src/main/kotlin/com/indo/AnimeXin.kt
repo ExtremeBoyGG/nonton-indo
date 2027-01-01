@@ -241,12 +241,17 @@ class AnimeXin : MainAPI() {
             val sourceName = if (subTag.isNotBlank()) "OK.ru ($subTag)" else "OK.ru"
             val hlsUrl = meta.optString("hlsManifestUrl").trim()
             if (hlsUrl.startsWith("http")) {
-                val links = runCatching {
+                val okHeaders = mapOf("Referer" to "https://ok.ru/", "Origin" to "https://ok.ru", "User-Agent" to userAgent, "Accept" to "*/*")
+                val hasSplitAudio = runCatching {
+                    app.get(hlsUrl, headers = okHeaders, timeout = 6L).text
+                        .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+                }.getOrDefault(false)
+                val links = if (hasSplitAudio) emptyList() else runCatching {
                     M3u8Helper.generateM3u8(
                         source = sourceName,
                         streamUrl = hlsUrl,
                         referer = "https://ok.ru/",
-                        headers = mapOf("Referer" to "https://ok.ru/", "Origin" to "https://ok.ru", "User-Agent" to userAgent, "Accept" to "*/*")
+                        headers = okHeaders
                     )
                 }.getOrDefault(emptyList())
 
@@ -331,12 +336,17 @@ class AnimeXin : MainAPI() {
             for (i in 0 until autoArr.length()) {
                 val m3u8Url = autoArr.optJSONObject(i)?.optString("url")?.trim().orEmpty()
                 if (!m3u8Url.startsWith("http")) continue
-                val links = runCatching {
+                val dmHeaders = mapOf("Referer" to "https://geo.dailymotion.com/", "Origin" to "https://geo.dailymotion.com", "User-Agent" to userAgent, "Accept" to "*/*")
+                val hasSplitAudio = runCatching {
+                    app.get(m3u8Url, headers = dmHeaders, timeout = 6L).text
+                        .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+                }.getOrDefault(false)
+                val links = if (hasSplitAudio) emptyList() else runCatching {
                     M3u8Helper.generateM3u8(
                         source = sourceName,
                         streamUrl = m3u8Url,
                         referer = "https://geo.dailymotion.com/",
-                        headers = mapOf("Referer" to "https://geo.dailymotion.com/", "Origin" to "https://geo.dailymotion.com", "User-Agent" to userAgent, "Accept" to "*/*")
+                        headers = dmHeaders
                     )
                 }.getOrDefault(emptyList())
                 if (links.isNotEmpty()) {
@@ -345,7 +355,7 @@ class AnimeXin : MainAPI() {
                     callback(
                         newExtractorLink(sourceName, sourceName, m3u8Url, type = ExtractorLinkType.M3U8) {
                             this.referer = "https://geo.dailymotion.com/"
-                            this.headers = mapOf("Referer" to "https://geo.dailymotion.com/", "Origin" to "https://geo.dailymotion.com", "User-Agent" to userAgent, "Accept" to "*/*")
+                            this.headers = dmHeaders
                         }
                     )
                 }

@@ -220,17 +220,25 @@ class AnimeIndo : MainAPI() {
             } else if (fullUrl.contains("xtwap.top")) {
                 // CEPAT server — parse JWPlayer source dan extract HLS qualities
                 try {
-                    val html = app.get(fullUrl).text
+                    val html = app.get(fullUrl, timeout = 12L).text
                     val fileMatch = Regex("\"file\"\\s*:\\s*\"([^\"]+)\"").find(html)
                     val filePath = fileMatch?.groupValues?.getOrNull(1)
                     if (!filePath.isNullOrBlank()) {
                         val masterUrl = if (filePath.startsWith("/")) "https://xtwap.top$filePath" else filePath
-                        val links = M3u8Helper.generateM3u8("AnimeIndo", masterUrl, fullUrl)
+                        val hlsHeaders = mapOf("Referer" to fullUrl)
+                        val hasSplitAudio = runCatching {
+                            app.get(masterUrl, headers = hlsHeaders, timeout = 6L).text
+                                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+                        }.getOrDefault(false)
+                        val links = if (hasSplitAudio) emptyList() else runCatching {
+                            M3u8Helper.generateM3u8("AnimeIndo", masterUrl, fullUrl, headers = hlsHeaders)
+                        }.getOrDefault(emptyList())
                         if (links.isNotEmpty()) {
                             links.forEach { callback(it) }
                         } else {
                             callback(newExtractorLink("AnimeIndo", "CEPAT", masterUrl, type = ExtractorLinkType.M3U8) {
                                 this.referer = fullUrl
+                                this.headers = hlsHeaders
                             })
                         }
                     }

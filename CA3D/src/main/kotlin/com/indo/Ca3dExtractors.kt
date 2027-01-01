@@ -49,12 +49,19 @@ object Ca3dExtractors {
         if (meta.has("error")) return false
         val m3u8 = meta.optJSONObject("qualities")?.optJSONArray("auto")?.optJSONObject(0)?.optString("url")
             ?.ifBlank { null } ?: return false
-        val links = M3u8Helper.generateM3u8(
-            source = "Dailymotion",
-            streamUrl = m3u8,
-            referer = "https://www.dailymotion.com/",
-            headers = mapOf("Referer" to "https://www.dailymotion.com/")
-        )
+        val dmHeaders = mapOf("Referer" to "https://www.dailymotion.com/")
+        val hasSplitAudio = runCatching {
+            app.get(m3u8, headers = dmHeaders, timeout = 6L).text
+                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+        }.getOrDefault(false)
+        val links = if (hasSplitAudio) emptyList() else runCatching {
+            M3u8Helper.generateM3u8(
+                source = "Dailymotion",
+                streamUrl = m3u8,
+                referer = "https://www.dailymotion.com/",
+                headers = dmHeaders
+            )
+        }.getOrDefault(emptyList())
         if (links.isNotEmpty()) {
             links.forEach(callback)
         } else {
@@ -75,7 +82,20 @@ object Ca3dExtractors {
             ?: return false
         val hls = metadata.optString("hlsManifestUrl").ifBlank { null }
         if (hls != null) {
-            M3u8Helper.generateM3u8("OK.ru", hls, "https://ok.ru/").forEach(callback)
+            val hasSplitAudio = runCatching {
+                app.get(hls, headers = mapOf("Referer" to "https://ok.ru/"), timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val hlsLinks = if (hasSplitAudio) emptyList() else runCatching {
+                M3u8Helper.generateM3u8("OK.ru", hls, "https://ok.ru/")
+            }.getOrDefault(emptyList())
+            if (hlsLinks.isNotEmpty()) {
+                hlsLinks.forEach(callback)
+            } else {
+                callback(newExtractorLink("OK.ru", "OK.ru HLS", hls, ExtractorLinkType.M3U8) {
+                    this.referer = "https://ok.ru/"
+                })
+            }
         }
         val videos = metadata.optJSONArray("videos")
         var found = hls != null
@@ -109,7 +129,13 @@ object Ca3dExtractors {
         val m3u8 = Regex("""file\s*:\s*"([^"]+\.m3u8[^"]*)"""").find(page)?.groupValues?.get(1) ?: return false
         val origin = Regex("""^(https?://[^/]+)""").find(url)?.groupValues?.get(1) ?: "https://rubyvidhub.com"
         val headers = mapOf("Referer" to "$origin/", "Origin" to origin)
-        val links = M3u8Helper.generateM3u8("Rubyvid", m3u8, "$origin/", headers = headers)
+        val hasSplitAudio = runCatching {
+            app.get(m3u8, headers = headers, timeout = 6L).text
+                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+        }.getOrDefault(false)
+        val links = if (hasSplitAudio) emptyList() else runCatching {
+            M3u8Helper.generateM3u8("Rubyvid", m3u8, "$origin/", headers = headers)
+        }.getOrDefault(emptyList())
         if (links.isNotEmpty()) {
             links.forEach(callback)
         } else {
@@ -135,8 +161,21 @@ object Ca3dExtractors {
 
     private suspend fun dtube(url: String, label: String, callback: (ExtractorLink) -> Unit): Boolean {
         val id = Regex("""[?&]v=([\w-]+)""").find(url)?.groupValues?.get(1) ?: return false
-        val links = M3u8Helper.generateM3u8("DTube", "https://nas1.d.tube/videos/$id/master.m3u8", "https://play.d.tube/")
-        links.forEach(callback)
-        return links.isNotEmpty()
+        val dtUrl = "https://nas1.d.tube/videos/$id/master.m3u8"
+        val hasSplitAudio = runCatching {
+            app.get(dtUrl, headers = mapOf("Referer" to "https://play.d.tube/"), timeout = 6L).text
+                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+        }.getOrDefault(false)
+        val links = if (hasSplitAudio) emptyList() else runCatching {
+            M3u8Helper.generateM3u8("DTube", dtUrl, "https://play.d.tube/")
+        }.getOrDefault(emptyList())
+        if (links.isNotEmpty()) {
+            links.forEach(callback)
+            return true
+        }
+        callback(newExtractorLink("DTube", "DTube $label".trim(), dtUrl, ExtractorLinkType.M3U8) {
+            this.referer = "https://play.d.tube/"
+        })
+        return true
     }
 }

@@ -238,7 +238,11 @@ class Anichin : MainAPI() {
         )
         val isHls = stream.contains(".m3u8", true)
         if (isHls) {
-            val parsed = runCatching {
+            val hasSplitAudio = runCatching {
+                app.get(stream, headers = linkHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val parsed = if (hasSplitAudio) emptyList() else runCatching {
                 M3u8Helper.generateM3u8(name, stream, "$origin/", headers = linkHeaders)
             }.getOrDefault(emptyList())
             if (parsed.isNotEmpty()) {
@@ -289,7 +293,11 @@ class Anichin : MainAPI() {
         var emitted = false
         val hlsUrl = meta.optString("hlsManifestUrl").trim()
         if (hlsUrl.startsWith("http")) {
-            val parsed = runCatching {
+            val hasSplitAudio = runCatching {
+                app.get(hlsUrl, headers = okHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val parsed = if (hasSplitAudio) emptyList() else runCatching {
                 M3u8Helper.generateM3u8("OK.ru", hlsUrl, "https://ok.ru/", headers = okHeaders)
             }.getOrDefault(emptyList())
             if (parsed.isNotEmpty()) {
@@ -358,7 +366,11 @@ class Anichin : MainAPI() {
             "Referer" to "https://www.dailymotion.com/",
             "Accept" to "*/*"
         )
-        val parsed = runCatching {
+        val hasSplitAudio = runCatching {
+            app.get(m3u8Url, headers = dmHeaders, timeout = 6L).text
+                .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+        }.getOrDefault(false)
+        val parsed = if (hasSplitAudio) emptyList() else runCatching {
             M3u8Helper.generateM3u8("Dailymotion", m3u8Url, "https://www.dailymotion.com/", headers = dmHeaders)
         }.getOrDefault(emptyList())
         if (parsed.isNotEmpty()) {

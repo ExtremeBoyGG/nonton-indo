@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.net.Uri
 import android.os.Message
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -300,6 +301,14 @@ object BilibiliAuth {
         }
 
     private fun applyKeyboardFix(dialog: AlertDialog, webView: WebView) {
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP && webView.canGoBack()) {
+                webView.goBack()
+                true
+            } else {
+                false
+            }
+        }
         dialog.window?.let { win ->
             win.clearFlags(
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

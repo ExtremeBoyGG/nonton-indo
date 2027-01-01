@@ -279,7 +279,11 @@ class AsianCTV : MainAPI() {
         var emitted = false
         unique.forEachIndexed { idx, streamUrl ->
             val label = if (idx == 0) "$name CDN1" else "$name CDN${idx + 1}"
-            val parsed = try {
+            val hasSplitAudio = runCatching {
+                app.get(streamUrl, headers = linkHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val parsed = if (hasSplitAudio) emptyList() else try {
                 M3u8Helper.generateM3u8(label, streamUrl, "$embedOrigin/", headers = linkHeaders)
             } catch (_: Exception) {
                 emptyList()

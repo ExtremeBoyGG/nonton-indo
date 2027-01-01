@@ -535,19 +535,26 @@ class CGVindo : MainAPI() {
                 ?: Regex("""https?://[^\s"'<>]+\.m3u8[^\s"'<>]*""").find(result)?.value
                 ?: return
 
-            val links = M3u8Helper.generateM3u8(
-                source = "VidHide",
-                streamUrl = m3u8Url,
-                referer = url,
-                headers = mapOf("Referer" to url)
-            )
+            val vhHeaders = mapOf("Referer" to url, "User-Agent" to userAgent, "Accept" to "*/*")
+            val hasSplitAudio = runCatching {
+                app.get(m3u8Url, headers = vhHeaders, timeout = 6L).text
+                    .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
+            }.getOrDefault(false)
+            val links = if (hasSplitAudio) emptyList() else runCatching {
+                M3u8Helper.generateM3u8(
+                    source = "VidHide",
+                    streamUrl = m3u8Url,
+                    referer = url,
+                    headers = vhHeaders
+                )
+            }.getOrDefault(emptyList())
             if (links.isNotEmpty()) {
                 links.forEach { callback(it) }
             } else {
                 callback(
                     newExtractorLink("VidHide", "VidHide", m3u8Url, type = ExtractorLinkType.M3U8) {
                         this.referer = url
-                        this.headers = mapOf("Referer" to url, "User-Agent" to userAgent, "Accept" to "*/*")
+                        this.headers = vhHeaders
                     }
                 )
             }
