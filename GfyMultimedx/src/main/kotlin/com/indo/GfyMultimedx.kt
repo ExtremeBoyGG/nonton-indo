@@ -269,6 +269,7 @@ class GfyMultimedx : MainAPI() {
         val doc = resp.document
 
         if (isRedirectedHome(url, resp.url, doc) ||
+            resp.url.contains("/_security/verify", ignoreCase = true) ||
             doc.select("form[data-traffic-verification]").isNotEmpty() ||
             doc.title().contains("Akun", ignoreCase = true) ||
             doc.location().contains("/akun/masuk")
@@ -410,15 +411,33 @@ class GfyMultimedx : MainAPI() {
         return response
     }
 
-    // Stream situs terikat sesi login + UA saat login; player
-    // harus membawa header yang sama persis atau stream ditolak.
-    private fun streamHeaders(reqHeaders: Map<String, String>): Map<String, String> {
+    // Stream same-origin terikat sesi login + UA saat login; player
+    // membawa Cookie segar hanya untuk domain gfymultimedx.online
+    // agar CDN eksternal tidak menolak 403/CORS & cookie tidak bocor.
+    private fun streamHeaders(
+        reqHeaders: Map<String, String>,
+        streamUrl: String? = null,
+        cookieOverride: Map<String, String>? = null
+    ): Map<String, String> {
+        val host = streamUrl?.let {
+            runCatching { java.net.URI(it).host?.lowercase().orEmpty() }.getOrDefault("")
+        }.orEmpty()
+        val isSameSite = host.isBlank() ||
+            host == "gfymultimedx.online" ||
+            host.endsWith(".gfymultimedx.online")
         val hdrs = mutableMapOf(
             "Referer" to "$mainUrl/",
-            "Origin" to mainUrl,
             "User-Agent" to (reqHeaders["User-Agent"] ?: headers.getValue("User-Agent"))
         )
-        reqHeaders["Cookie"]?.let { hdrs["Cookie"] = it }
+        if (isSameSite) {
+            hdrs["Origin"] = mainUrl
+            val freshCookie = cookieOverride
+                ?.filterValues { it.isNotBlank() && !it.equals("deleted", true) }
+                ?.takeIf { it.isNotEmpty() }
+                ?.entries?.joinToString("; ") { "${it.key}=${it.value}" }
+                ?: reqHeaders["Cookie"]
+            freshCookie?.let { hdrs["Cookie"] = it }
+        }
         return hdrs
     }
 
@@ -433,6 +452,7 @@ class GfyMultimedx : MainAPI() {
         val doc = pageResp.document
 
         if (isRedirectedHome(data, pageResp.url, doc) ||
+            pageResp.url.contains("/_security/verify", ignoreCase = true) ||
             doc.select("form[data-traffic-verification]").isNotEmpty() ||
             doc.title().contains("Akun", ignoreCase = true) ||
             pageResp.url.contains("/akun/masuk")
@@ -445,6 +465,14 @@ class GfyMultimedx : MainAPI() {
             GfyAuth.mergeSessionCookies(
                 com.lagradost.cloudstream3.CommonActivity.activity, pageResp.cookies
             )
+        }
+        val latestCookies = GfyAuth.sessionCookieMap(
+            com.lagradost.cloudstream3.CommonActivity.activity
+        ).toMutableMap()
+        pageResp.cookies.forEach { (k, v) ->
+            if (k.isNotBlank() && v.isNotBlank() && !v.equals("deleted", true)) {
+                latestCookies[k] = v
+            }
         }
 
         // 1. Extract subtitles from <track>
@@ -502,25 +530,42 @@ class GfyMultimedx : MainAPI() {
                     val postResp = app.post(
                         endpoint,
                         headers = postHeaders,
-                        cookies = cookies
+                        cookies = cookies,
+                        timeout = 20L
                     )
                     if (postResp.code == 419 && attempt == 1) {
                         // Stale token: refresh the page cookies once only when valid.
                         val refresh = app.get(data, headers = reqHeaders, timeout = 20L)
-                        if (refresh.code in 200..399 && !refresh.url.contains("/akun/masuk")) {
+                        if (refresh.code in 200..399 &&
+                            !refresh.url.contains("/akun/masuk") &&
+                            !refresh.url.contains("/_security/verify", ignoreCase = true)
+                        ) {
                             GfyAuth.mergeSessionCookies(
                                 com.lagradost.cloudstream3.CommonActivity.activity,
                                 refresh.cookies
                             )
+                            val validRefresh = refresh.cookies.filterValues {
+                                it.isNotBlank() && !it.equals("deleted", true)
+                            }
                             cookies = GfyAuth.sessionCookieMap(
                                 com.lagradost.cloudstream3.CommonActivity.activity
-                            ) + refresh.cookies.filterValues { it.isNotBlank() && !it.equals("deleted", true) }
+                            ) + validRefresh
+                            latestCookies.putAll(cookies)
                         }
                         continue
                     }
                     if (postResp.code !in 200..299) {
                         lastPlayError = "server putar menjawab HTTP ${postResp.code}"
                         continue
+                    }
+                    GfyAuth.mergeSessionCookies(
+                        com.lagradost.cloudstream3.CommonActivity.activity,
+                        postResp.cookies
+                    )
+                    postResp.cookies.forEach { (k, v) ->
+                        if (k.isNotBlank() && v.isNotBlank() && !v.equals("deleted", true)) {
+                            latestCookies[k] = v
+                        }
                     }
                     val json = JSONObject(postResp.text)
                     val streamUrl = json.optString("url")
@@ -552,7 +597,7 @@ class GfyMultimedx : MainAPI() {
                             streamType.startsWith("video/")
                         when {
                             isHls -> {
-                                val hlsHeaders = streamHeaders(reqHeaders)
+                                val hlsHeaders = streamHeaders(reqHeaders, streamUrl, latestCookies)
                                 val hasSplitAudio = runCatching {
                                     app.get(streamUrl, headers = hlsHeaders, timeout = 6L).text
                                         .contains("#EXT-X-MEDIA:TYPE=AUDIO", ignoreCase = true)
@@ -575,7 +620,7 @@ class GfyMultimedx : MainAPI() {
                                         ) {
                                             this.referer = data
                                             this.quality = quality
-                                            this.headers = streamHeaders(reqHeaders)
+                                            this.headers = hlsHeaders
                                         }
                                     )
                                 }
@@ -587,7 +632,7 @@ class GfyMultimedx : MainAPI() {
                                 ) {
                                     this.referer = data
                                     this.quality = quality
-                                    this.headers = streamHeaders(reqHeaders)
+                                    this.headers = streamHeaders(reqHeaders, streamUrl, latestCookies)
                                 }
                             )
                             else -> {
@@ -627,7 +672,7 @@ class GfyMultimedx : MainAPI() {
                             type = ExtractorLinkType.M3U8
                         ) {
                             this.referer = data
-                            this.headers = streamHeaders(reqHeaders)
+                            this.headers = streamHeaders(reqHeaders, directUrl, latestCookies)
                         }
                     )
                     path.endsWith(".mp4") || path.endsWith(".mkv") ||
@@ -637,7 +682,7 @@ class GfyMultimedx : MainAPI() {
                             type = ExtractorLinkType.VIDEO
                         ) {
                             this.referer = data
-                            this.headers = streamHeaders(reqHeaders)
+                            this.headers = streamHeaders(reqHeaders, directUrl, latestCookies)
                         }
                     )
                     else -> loadExtractor(directUrl, data, subtitleCallback, counting)
