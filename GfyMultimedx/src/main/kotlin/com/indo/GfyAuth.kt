@@ -1,7 +1,13 @@
 package com.indo
 
 import android.app.AlertDialog
+import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -415,51 +421,112 @@ object GfyAuth {
             }
         }
 
+    private fun isTvDevice(context: Context): Boolean {
+        val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    private fun makeTvButton(
+        context: Context,
+        label: String,
+        bgColor: Int = Color.parseColor("#2B313C"),
+        onClick: () -> Unit
+    ): Button {
+        val d = context.resources.displayMetrics.density
+        val normal = GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = 6 * d
+            setStroke((1 * d).toInt(), Color.parseColor("#444C56"))
+        }
+        val focused = GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = 6 * d
+            setStroke((3 * d).toInt(), Color.parseColor("#F5C518"))
+        }
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), focused)
+            addState(intArrayOf(android.R.attr.state_pressed), focused)
+            addState(intArrayOf(), normal)
+        }
+        return Button(context).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            isAllCaps = false
+            textSize = 13f
+            background = states
+            minimumHeight = 0
+            minHeight = (38 * d).toInt()
+            minimumWidth = 0
+            minWidth = 0
+            setPadding((6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt())
+            isFocusable = true
+            isFocusableInTouchMode = false
+            setOnClickListener { onClick() }
+        }
+    }
+
     private fun buildWebContainer(
         context: Context,
         webView: WebView,
         homeUrl: String,
-        homeLabel: String
-    ): LinearLayout {
+        homeLabel: String,
+        hintText: String? = null,
+        saveLabel: String? = null,
+        onSave: (() -> Unit)? = null,
+        closeLabel: String = "Tutup",
+        onClose: (() -> Unit)? = null
+    ): Pair<LinearLayout, Button?> {
+        val d = context.resources.displayMetrics.density
+        val gap = (4 * d).toInt()
+        fun lp(weight: Float) = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
+            setMargins(gap, gap, gap, gap)
+        }
+        var saveBtnRef: Button? = null
         val navBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            val backBtn = Button(context).apply {
-                text = "←"
-                setOnClickListener { if (webView.canGoBack()) webView.goBack() }
+            setBackgroundColor(Color.parseColor("#161B22"))
+            setPadding(gap, gap, gap, gap)
+            addView(makeTvButton(context, "←") { if (webView.canGoBack()) webView.goBack() }, lp(0.9f))
+            addView(makeTvButton(context, "→") { if (webView.canGoForward()) webView.goForward() }, lp(0.9f))
+            addView(makeTvButton(context, "↻") { webView.reload() }, lp(0.9f))
+            if (saveLabel != null && onSave != null) {
+                val sb = makeTvButton(context, saveLabel, Color.parseColor("#1F6FEB"), onSave)
+                saveBtnRef = sb
+                addView(sb, lp(1.8f))
+            } else {
+                addView(makeTvButton(context, homeLabel) { webView.loadUrl(homeUrl) }, lp(1.4f))
             }
-            val fwdBtn = Button(context).apply {
-                text = "→"
-                setOnClickListener { if (webView.canGoForward()) webView.goForward() }
+            if (onClose != null) {
+                addView(makeTvButton(context, closeLabel, Color.parseColor("#8B2635"), onClose), lp(1.3f))
             }
-            val reloadBtn = Button(context).apply {
-                text = "↻"
-                setOnClickListener { webView.reload() }
-            }
-            val homeBtn = Button(context).apply {
-                text = homeLabel
-                setOnClickListener { webView.loadUrl(homeUrl) }
-            }
-            addView(backBtn, lp)
-            addView(fwdBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(reloadBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(homeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
         }
-        val desiredHeight = (context.resources.displayMetrics.heightPixels * 0.58f).toInt()
+        val isTv = isTvDevice(context)
+        val desiredHeight = (context.resources.displayMetrics.heightPixels * if (isTv) 0.68f else 0.60f).toInt()
         val webFrame = FrameLayout(context).apply {
             addView(
                 webView,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, desiredHeight)
             )
         }
-        return LinearLayout(context).apply {
+        val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0D1117"))
             addView(navBar)
+            if (!hintText.isNullOrBlank()) {
+                addView(TextView(context).apply {
+                    text = hintText
+                    setTextColor(Color.parseColor("#F5C518"))
+                    textSize = 11.5f
+                    setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+                })
+            }
             addView(webFrame)
         }
+        return root to saveBtnRef
     }
 
-    private fun attachDialogWebViewFixes(dialog: AlertDialog, webView: WebView) {
+    private fun attachDialogWebViewFixes(dialog: AlertDialog, webView: WebView, onDismissExtra: (() -> Unit)? = null) {
         dialog.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP && webView.canGoBack()) {
                 webView.goBack()
@@ -468,7 +535,10 @@ object GfyAuth {
                 false
             }
         }
-        dialog.setOnDismissListener { webView.destroy() }
+        dialog.setOnDismissListener {
+            onDismissExtra?.invoke()
+            webView.destroy()
+        }
         dialog.show()
         // AlertDialog tanpa EditText bawaan menandai window dengan FLAG_NOT_FOCUSABLE /
         // FLAG_ALT_FOCUSABLE_IM sehingga keyboard Android tidak mau muncul di input WebView.
@@ -477,6 +547,9 @@ object GfyAuth {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
             )
+            if (isTvDevice(dialog.context)) {
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
             @Suppress("DEPRECATION")
             win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
@@ -492,11 +565,16 @@ object GfyAuth {
             cm.setCookie(MAIN_URL, "$k=$v; Path=/")
         }
         cm.flush()
+        var dialogRef: AlertDialog? = null
+        val (view, _) = buildWebContainer(
+            context, webView, ACCOUNT_URL, "Profil",
+            closeLabel = "Tutup", onClose = { dialogRef?.dismiss() }
+        )
         val dialog = AlertDialog.Builder(context)
             .setTitle("Akun GfyMultimedx")
-            .setView(buildWebContainer(context, webView, ACCOUNT_URL, "Profil"))
-            .setNegativeButton("Tutup", null)
+            .setView(view)
             .create()
+        dialogRef = dialog
         attachDialogWebViewFixes(dialog, webView)
         webView.loadUrl(ACCOUNT_URL)
     }
@@ -550,18 +628,23 @@ object GfyAuth {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
-        val dialog = AlertDialog.Builder(context)
-            .setTitle("Login GfyMultimedx")
-            .setView(buildWebContainer(context, webView, "$MAIN_URL/akun/masuk", "Masuk"))
-            .setPositiveButton("Sudah login, simpan sesi", null)
-            .setNegativeButton("Batal", null)
-            .create()
-        attachDialogWebViewFixes(dialog, webView)
+        val autoHandler = Handler(Looper.getMainLooper())
+        var dialogRef: AlertDialog? = null
+        var saveBtnRef: Button? = null
+        var finished = false
+        var checking = false
 
-        val saveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        saveBtn?.setOnClickListener {
+        fun attemptSave(isAuto: Boolean) {
+            if (finished || checking) return
             val cm = CookieManager.getInstance()
             runCatching { cm.flush() }
+            val currentUrl = webView.url.orEmpty()
+            if (isAuto && (currentUrl.isBlank() ||
+                    currentUrl.contains("/akun/masuk", ignoreCase = true) ||
+                    currentUrl.contains("/_security/verify", ignoreCase = true))
+            ) {
+                return
+            }
             val merged = LinkedHashMap<String, String>()
             listOf(MAIN_URL, ACCOUNT_URL).forEach { u ->
                 parseCookies(runCatching { cm.getCookie(u).orEmpty() }.getOrDefault("")).forEach { (k, v) ->
@@ -571,15 +654,20 @@ object GfyAuth {
             val cookies = cookieString(merged)
             val ua = webView.settings.userAgentString.orEmpty()
             if (cookies.isBlank() || !merged.containsKey("laravel-session")) {
-                Toast.makeText(
-                    context,
-                    "Belum ada cookie sesi dari situs. Selesaikan login di halaman situs dulu.",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@setOnClickListener
+                if (!isAuto) {
+                    Toast.makeText(
+                        context,
+                        "Belum ada cookie sesi dari situs. Selesaikan login di halaman situs dulu.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return
             }
 
             fun saveAndClose() {
+                if (finished) return
+                finished = true
+                autoHandler.removeCallbacksAndMessages(null)
                 val editor = prefs(context).edit()
                     .putString(KEY_SESSION, cookies)
                     .putString(KEY_SESSION_UA, ua)
@@ -587,23 +675,36 @@ object GfyAuth {
                 LEGACY_KEYS.forEach { editor.remove(it) }
                 editor.apply()
                 runCatching { cm.flush() }
-                dialog.dismiss()
-                onDone("Sesi login dari halaman situs tersimpan. Detail dan putar sekarang terbuka.")
+                dialogRef?.dismiss()
+                onDone(
+                    if (isAuto) "Sesi login GfyMultimedx otomatis tersimpan!"
+                    else "Sesi login dari halaman situs tersimpan. Detail dan putar sekarang terbuka."
+                )
             }
 
-            saveBtn.isEnabled = false
-            saveBtn.text = "Memeriksa..."
+            checking = true
+            if (!isAuto) {
+                saveBtnRef?.isEnabled = false
+                saveBtnRef?.text = "Cek..."
+            }
             verifySessionWithServer(cookies, ua) { ok ->
-                saveBtn.isEnabled = true
-                saveBtn.text = "Sudah login, simpan sesi"
+                checking = false
+                if (finished) return@verifySessionWithServer
+                if (!isAuto) {
+                    saveBtnRef?.isEnabled = true
+                    saveBtnRef?.text = "Simpan"
+                }
                 when (ok) {
                     true -> saveAndClose()
-                    false -> Toast.makeText(
-                        context,
-                        "Server menyatakan belum login (masih diarahkan ke /akun/masuk). Selesaikan login dulu lalu coba simpan lagi.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    false -> if (!isAuto) {
+                        Toast.makeText(
+                            context,
+                            "Server menyatakan belum login (masih diarahkan ke /akun/masuk). Selesaikan login dulu lalu coba simpan lagi.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     null -> {
+                        if (isAuto) return@verifySessionWithServer
                         // Fallback bila koneksi verifikasi gagal: cek selektor DOM/textContent (bukan innerText).
                         webView.evaluateJavascript(
                             "(function(){var hasLink=!!document.querySelector('a[href*=\"/akun/profil\"],a[href*=\"/akun/keluar\"],form[action*=\"keluar\"],form[action*=\"logout\"]');" +
@@ -624,6 +725,39 @@ object GfyAuth {
                 }
             }
         }
+
+        val (view, saveBtn) = buildWebContainer(
+            context, webView, "$MAIN_URL/akun/masuk", "Masuk",
+            hintText = "Otomatis tersimpan setelah login berhasil — atau klik \"Simpan\" di atas.",
+            saveLabel = "Simpan",
+            onSave = { attemptSave(false) },
+            closeLabel = "Batal",
+            onClose = {
+                finished = true
+                autoHandler.removeCallbacksAndMessages(null)
+                dialogRef?.dismiss()
+            }
+        )
+        saveBtnRef = saveBtn
+
+        val dialog = AlertDialog.Builder(context)
+            .setTitle("Login GfyMultimedx")
+            .setView(view)
+            .create()
+        dialogRef = dialog
+        attachDialogWebViewFixes(dialog, webView) {
+            finished = true
+            autoHandler.removeCallbacksAndMessages(null)
+        }
+
+        val pollTask = object : Runnable {
+            override fun run() {
+                if (finished) return
+                attemptSave(true)
+                if (!finished) autoHandler.postDelayed(this, 3500L)
+            }
+        }
+        autoHandler.postDelayed(pollTask, 3500L)
         webView.loadUrl("$MAIN_URL/akun/masuk")
     }
 }
