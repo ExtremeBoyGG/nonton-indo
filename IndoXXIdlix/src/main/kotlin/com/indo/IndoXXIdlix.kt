@@ -45,6 +45,20 @@ class IndoXXIdlix : MainAPI() {
 
     private val cfKiller = CloudflareKiller()
 
+    @Volatile
+    private var activeBase: String = mainUrl
+
+    private fun hostOf(url: String): String? =
+        runCatching { URI(url).host?.lowercase()?.removePrefix("www.") }.getOrNull()
+
+    private fun originOf(url: String): String? =
+        runCatching { URI(url).let { if (it.scheme != null && it.host != null) "${it.scheme}://${it.host}" else null } }.getOrNull()
+
+    private fun updateActiveBase(resolvedUrl: String?) {
+        val origin = resolvedUrl?.let { originOf(it) } ?: return
+        if (origin.startsWith("http")) activeBase = origin.trimEnd('/')
+    }
+
     private fun isChallengeHtml(html: String): Boolean {
         val lower = html.lowercase()
         return lower.contains("just a moment") ||
@@ -58,7 +72,10 @@ class IndoXXIdlix : MainAPI() {
         repeat(2) {
             try {
                 val res = app.get(url, headers = reqHeaders, timeout = 20L)
-                if (!isChallengeHtml(res.text)) return res.document
+                if (!isChallengeHtml(res.text)) {
+                    updateActiveBase(res.url)
+                    return res.document
+                }
             } catch (e: Exception) {
                 lastError = e
             }
@@ -66,7 +83,10 @@ class IndoXXIdlix : MainAPI() {
         val solved = runCatching {
             app.get(url, headers = reqHeaders, interceptor = cfKiller, timeout = 30L)
         }.getOrNull()
-        if (solved != null && !isChallengeHtml(solved.text)) return solved.document
+        if (solved != null && !isChallengeHtml(solved.text)) {
+            updateActiveBase(solved.url)
+            return solved.document
+        }
         throw ErrorLoadingException(
             "$name tidak menjawab stabil" + (lastError?.message?.let { ": $it" } ?: "")
         )
@@ -90,10 +110,10 @@ class IndoXXIdlix : MainAPI() {
 
     private fun pageUrl(data: String, page: Int): String {
         val pagePart = if (page <= 1) "" else "page/$page/"
-        return "$mainUrl/$data$pagePart"
+        return "$activeBase/$data$pagePart"
     }
 
-    private val cardSelector = "article.item"
+    private val cardSelector = "article.item, article.item-infinite, .gmr-item-modulepost"
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val doc = fetchDoc(pageUrl(request.data, page))
@@ -106,7 +126,7 @@ class IndoXXIdlix : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = fetchDoc("$mainUrl/?s=$q")
+        val doc = fetchDoc("$activeBase/?s=$q")
         return doc.select(cardSelector).mapNotNull { toSearchResponse(it) }.distinctBy { it.url }
     }
 
@@ -133,7 +153,9 @@ class IndoXXIdlix : MainAPI() {
     private fun toSearchResponse(element: Element): SearchResponse? {
         val linkEl = element.selectFirst("h2.entry-title a, .entry-title a, .content-thumbnail a") ?: return null
         val href = fixUrlNull(linkEl.attr("href")) ?: return null
-        if (!href.startsWith(mainUrl)) return null
+        val hHost = hostOf(href)
+        val allowedHosts = listOfNotNull(hostOf(mainUrl), hostOf(activeBase))
+        if (hHost != null && allowedHosts.isNotEmpty() && hHost !in allowedHosts) return null
         val titleEl = element.selectFirst(".entry-title a")
         val textTitle = titleEl?.text()?.trim()?.ifBlank { null }
         val rawTitle = if (textTitle != null && (textTitle.endsWith("…") || textTitle.endsWith("..."))) {
@@ -281,11 +303,12 @@ class IndoXXIdlix : MainAPI() {
         collectIframes(doc)
 
         val postId = doc.selectFirst("#muvipro_player_content_id")?.attr("data-id")?.trim()?.ifBlank { null }
+        val ajaxOrigin = originOf(data) ?: activeBase
         if (postId != null) {
             for (tab in listOf("p1", "p2", "p3", "p4", "p5")) {
                 val html = runCatching {
                     app.post(
-                        "$mainUrl/wp-admin/admin-ajax.php",
+                        "$ajaxOrigin/wp-admin/admin-ajax.php",
                         headers = headers + mapOf("Referer" to data, "X-Requested-With" to "XMLHttpRequest"),
                         data = mapOf("action" to "muvipro_player_content", "tab" to tab, "post_id" to postId),
                         timeout = 20L
