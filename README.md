@@ -81,7 +81,7 @@
 | <img src=".github/assets/icons/KissKH.png" width="20" height="20"> KissKH | [kisskh.do](https://kisskh.do) | ✅ Stable (butuh DNS/DoH di sebagian ISP) |
 | <img src=".github/assets/icons/KlikXXi.png" width="20" height="20"> KlikXXi | [klikxxi.media](https://klikxxi.media) | ✅ Stable |
 | <img src=".github/assets/icons/KlikXXiApp.png" width="20" height="20"> KlikXXi App | [klikxxi.app](https://klikxxi.app) | ✅ Stable |
-| <img src=".github/assets/icons/Kuramanime.png" width="20" height="20"> Kuramanime | [v21.kuramanime.bet](https://v21.kuramanime.bet) | ⚠️ Maintenance (HTTP 503 dari situs) |
+| <img src=".github/assets/icons/Kuramanime.png" width="20" height="20"> Kuramanime | [v21.kuramanime.bet](https://v21.kuramanime.bet) | ✅ Stable |
 | <img src=".github/assets/icons/Kuronime.png" width="20" height="20"> Kuronime | [kuronime.sbs](https://kuronime.sbs) | ✅ Stable |
 | <img src=".github/assets/icons/LayarAsia.png" width="20" height="20"> LayarAsia | [server-2.layar.asia](https://server-2.layar.asia) | ⚠️ Terproteksi Cloudflare (bila beranda gelap, centang verifikasi sekali di pengaturan plugin ⚙) |
 | <img src=".github/assets/icons/LayarWarna21.png" width="20" height="20"> LayarWarna21 | [layarwarna21.se](https://layarwarna21.se) | ✅ Stable (butuh DNS/DoH di sebagian ISP) |

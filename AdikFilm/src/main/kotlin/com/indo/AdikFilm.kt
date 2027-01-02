@@ -328,7 +328,7 @@ class AdikFilm : MainAPI() {
         if (!href.contains("go.adikfilm.link")) return null
         val encoded = Regex("""[?&]url=([^&]+)""").find(href)?.groupValues?.getOrNull(1) ?: return null
         return runCatching {
-            val b64 = URLDecoder.decode(encoded, "UTF-8")
+            val b64 = URLDecoder.decode(encoded.replace("+", "%2B"), "UTF-8")
             val bytes = Base64.decode(b64, Base64.DEFAULT)
             val decoded = String(bytes, Charsets.ISO_8859_1)
             val shifted = CharArray(decoded.length) { i ->
