@@ -39,6 +39,7 @@
 
 | Plugin | Situs | Status |
 |---|---|---|
+| <img src=".github/assets/icons/AdikFilm.png" width="20" height="20"> AdikFilm | [tv3.adikfilm.bond](https://tv3.adikfilm.bond) | ✅ Stable |
 | <img src=".github/assets/icons/Anichin.webp" width="20" height="20"> Anichin | [anichin.moe](https://anichin.moe) | ✅ Stable |
 | <img src=".github/assets/icons/Animasu.png" width="20" height="20"> Animasu | [animasuid.com](https://animasuid.com) | ✅ Stable |
 | <img src=".github/assets/icons/AnimeIndo.png" width="20" height="20"> AnimeIndo | [anime-indo.lol](https://anime-indo.lol) | ✅ Stable |
