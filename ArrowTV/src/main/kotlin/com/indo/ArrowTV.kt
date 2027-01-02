@@ -168,6 +168,7 @@ class ArrowTV(private val appContext: Context) : TmdbProvider() {
         val resp = app.get(
             apiUrl,
             headers = mapOf(
+                "User-Agent" to PUNKFLIX_UA,
                 "Referer" to embedUrl,
                 "Origin" to PLAYER_ORIGIN,
                 "Accept" to "application/json"
@@ -205,7 +206,11 @@ class ArrowTV(private val appContext: Context) : TmdbProvider() {
 
         callback(newExtractorLink(name, "$name HLS", hls, type = ExtractorLinkType.M3U8) {
             this.referer = "$PLAYER_ORIGIN/"
-            this.headers = mapOf("Origin" to PLAYER_ORIGIN)
+            this.headers = mapOf(
+                "User-Agent" to PUNKFLIX_UA,
+                "Origin" to PLAYER_ORIGIN,
+                "Referer" to "$PLAYER_ORIGIN/"
+            )
             this.quality = quality
         })
 
@@ -387,6 +392,8 @@ class ArrowTV(private val appContext: Context) : TmdbProvider() {
         private const val PLAYER_WAIT_MS = 10_000L
         private const val PLAYER_ORIGIN = "https://player.cinezo.live"
         private const val PUNKFLIX = "https://punkflix.net"
+        private const val PUNKFLIX_UA =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
         private const val OPENSUBTITLES_ADDON = "https://opensubtitles-v3.strem.io"
 
         private val BIBLIOGRAPHIC_TO_TERMINOLOGY = mapOf(

@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     language = "id"
@@ -6,5 +6,5 @@ cloudstream {
     description = "Film & serial TV HD/4K dengan katalog & 21 Provider ala Cinejoy (Netflix, Prime, Disney+, Apple TV+, Hulu, Max, Crunchyroll, dll.) + Punkflix HLS & subtitle OpenSubtitles (Indonesia/English) dari https://cinejoy.pk (Cinejoy)"
     status = 1
     tvTypes = listOf("Movie", "TvSeries")
-    iconUrl = "https://raw.githubusercontent.com/bobapanas2/boba-cloudstream/main/.github/assets/icons/Cinejoy.svg"
+    iconUrl = "https://raw.githubusercontent.com/bobapanas2/boba-cloudstream/main/.github/assets/icons/Cinejoy.png"
 }

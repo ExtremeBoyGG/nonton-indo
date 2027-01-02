@@ -48,12 +48,12 @@
 | <img src=".github/assets/icons/AyoNonton.png" width="20" height="20"> AyoNonton | [ayononton.digital](https://ayononton.digital) | ✅ Stable |
 | <img src=".github/assets/icons/BioskopKeren.png" width="20" height="20"> BioskopKeren | [bioskopkeren.top](https://bioskopkeren.top) | ✅ Stable |
 | <img src=".github/assets/icons/BlurayUFR.png" width="20" height="20"> BlurayUFR | [blurayufr.site](https://blurayufr.site) | ✅ Stable |
-| <img src=".github/assets/icons/BilibiliTV.ico" width="20" height="20"> Bstation (Bilibili.tv) | [www.bilibili.tv/id](https://www.bilibili.tv/id) | ✅ Stable (tanpa login ≤480P; login akun sendiri di ⚙ untuk HD) |
+| <img src=".github/assets/icons/BilibiliTV.png" width="20" height="20"> Bstation (Bilibili.tv) | [www.bilibili.tv/id](https://www.bilibili.tv/id) | ✅ Stable (tanpa login ≤480P; login akun sendiri di ⚙ untuk HD) |
 | <img src=".github/assets/icons/CA3D.png" width="20" height="20"> CA3D | [ca3d.site](https://ca3d.site) | ✅ Stable |
 | <img src=".github/assets/icons/CGVindo.png" width="20" height="20"> CGVindo | [cgvindo.bond](https://cgvindo.bond) | ✅ Stable |
-| <img src=".github/assets/icons/Cinejoy.svg" width="20" height="20"> Cinejoy | [cinejoy.pk](https://cinejoy.pk) | ✅ Stable |
+| <img src=".github/assets/icons/Cinejoy.png" width="20" height="20"> Cinejoy | [cinejoy.pk](https://cinejoy.pk) | ✅ Stable |
 | <img src=".github/assets/icons/Donghub.png" width="20" height="20"> Donghub | [donghive.vip](https://donghive.vip) | ✅ Stable |
-| <img src=".github/assets/icons/DoramaIndo.svg" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
+| <img src=".github/assets/icons/DoramaIndo.png" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
 | <img src=".github/assets/icons/DrakorID.png" width="20" height="20"> DrakorID Biru | [drakorid.bar](https://drakorid.bar) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTop.png" width="20" height="20"> DrakorID Hijau | [indo.drakor-id.top](https://indo.drakor-id.top) | ✅ Stable |
@@ -61,7 +61,7 @@
 | <img src=".github/assets/icons/DrakorKita.png" width="20" height="20"> DrakorKita | [drakor.kita.mobi](https://drakor.kita.mobi) | ✅ Stable |
 | <img src=".github/assets/icons/Dramacool9.webp" width="20" height="20"> Dramacool9 | [dramacool9.com.ro](https://dramacool9.com.ro) | ✅ Stable |
 | <img src=".github/assets/icons/DramaEncode.jpg" width="20" height="20"> DramaEncode | [dramaencode.autos](https://dramaencode.autos) | ✅ Stable |
-| <img src=".github/assets/icons/DramaIDNimegami.svg" width="20" height="20"> DramaID Nimegami | [dramaid.nimegami.id](https://dramaid.nimegami.id) | ✅ Stable |
+| <img src=".github/assets/icons/DramaIDNimegami.png" width="20" height="20"> DramaID Nimegami | [dramaid.nimegami.id](https://dramaid.nimegami.id) | ✅ Stable |
 | <img src=".github/assets/icons/Dubbindo.png" width="20" height="20"> Dubbindo | [www.dubbindo.site](https://www.dubbindo.site) | ✅ Stable |
 | <img src=".github/assets/icons/DutaFilm.png" width="20" height="20"> DutaFilm | [dutafilm.in](https://dutafilm.in) | ✅ Stable |
 | <img src=".github/assets/icons/Dutafilm21.png" width="20" height="20"> Dutafilm 21 | [188.166.171.184](http://188.166.171.184) | ✅ Stable |
@@ -77,7 +77,7 @@
 | <img src=".github/assets/icons/JuraganFilm.png" width="20" height="20"> Juragan Film | [tv55.juragan.film](https://tv55.juragan.film) | ✅ Stable |
 | <img src=".github/assets/icons/kawanfilm.png" width="20" height="20"> KawanFilm | [web.kawanfilm21.co](https://web.kawanfilm21.co) | ✅ Stable |
 | <img src=".github/assets/icons/KissAsian.png" width="20" height="20"> KissAsian | [kissasians.pro](https://kissasians.pro) | ✅ Stable |
-| <img src="https://kisskh.do/assets/icons/icon-192x192.png" width="20" height="20"> KissKH | [kisskh.do](https://kisskh.do) | ✅ Stable |
+| <img src=".github/assets/icons/KissKH.png" width="20" height="20"> KissKH | [kisskh.do](https://kisskh.do) | ✅ Stable |
 | <img src=".github/assets/icons/KlikXXi.png" width="20" height="20"> KlikXXi | [klikxxi.media](https://klikxxi.media) | ✅ Stable |
 | <img src=".github/assets/icons/KlikXXiApp.png" width="20" height="20"> KlikXXi App | [klikxxi.app](https://klikxxi.app) | ✅ Stable |
 | <img src=".github/assets/icons/Kuramanime.png" width="20" height="20"> Kuramanime | [v21.kuramanime.bet](https://v21.kuramanime.bet) | ✅ Stable |
@@ -93,7 +93,7 @@
 | <img src=".github/assets/icons/Oploverz.png" width="20" height="20"> Oploverz | [oploverz.ch](https://oploverz.ch) | ✅ Stable |
 | <img src=".github/assets/icons/Oppadrama.png" width="20" height="20"> Oppadrama | [v3.oppadrama.cc](https://v3.oppadrama.cc) | ✅ Stable |
 | <img src=".github/assets/icons/Otakudesu.png" width="20" height="20"> Otakudesu | [otakudesu.host](https://otakudesu.host) | ✅ Stable |
-| <img src=".github/assets/icons/PencuriMovie.ico" width="20" height="20"> PencuriMovie | [pencurimovie.cfd](https://pencurimovie.cfd) | ✅ Stable |
+| <img src=".github/assets/icons/PencuriMovie.png" width="20" height="20"> PencuriMovie | [pencurimovie.cfd](https://pencurimovie.cfd) | ✅ Stable |
 | <img src=".github/assets/icons/PilihFilm.png" width="20" height="20"> PilihFilm | [pilihfilm.my.id](https://pilihfilm.my.id) | ✅ Stable |
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.baby](https://pusatmovie21.baby) | ✅ Stable |

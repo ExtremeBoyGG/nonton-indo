@@ -376,7 +376,11 @@ class Cinejoy : MainAPI() {
                         counting(
                             newExtractorLink(name, "$name HLS", hls, type = ExtractorLinkType.M3U8) {
                                 this.referer = "$playerOrigin/"
-                                this.headers = mapOf("Origin" to playerOrigin, "Referer" to "$playerOrigin/")
+                                this.headers = mapOf(
+                                    "User-Agent" to userAgent,
+                                    "Origin" to playerOrigin,
+                                    "Referer" to "$playerOrigin/"
+                                )
                                 this.quality = quality
                             }
                         )
@@ -387,7 +391,11 @@ class Cinejoy : MainAPI() {
                             counting(
                                 newExtractorLink(name, "$name Direct", orig, type = type) {
                                     this.referer = "$playerOrigin/"
-                                    this.headers = mapOf("Origin" to playerOrigin, "Referer" to "$playerOrigin/")
+                                    this.headers = mapOf(
+                                        "User-Agent" to userAgent,
+                                        "Origin" to playerOrigin,
+                                        "Referer" to "$playerOrigin/"
+                                    )
                                     this.quality = quality
                                 }
                             )
@@ -434,7 +442,7 @@ class Cinejoy : MainAPI() {
         }
 
         if (!foundAny) {
-            throw ErrorLoadingException("Tautan putar $name tidak ditemukan untuk judul ini.")
+            throw ErrorLoadingException("Tautan putar $name belum tersedia untuk judul ini (biasanya film bioskop/belum rilis digital).")
         }
         return true
     }

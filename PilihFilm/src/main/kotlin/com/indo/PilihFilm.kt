@@ -339,6 +339,7 @@ class PilihFilm : MainAPI() {
             app.get(
                 apiUrl,
                 headers = mapOf(
+                    "User-Agent" to userAgent,
                     "Referer" to "https://player.cinezo.live/",
                     "Origin" to "https://player.cinezo.live",
                     "Accept" to "application/json"
@@ -372,7 +373,11 @@ class PilihFilm : MainAPI() {
         callback(
             newExtractorLink("Vidrift", "Vidrift HLS", hls, type = ExtractorLinkType.M3U8) {
                 this.referer = "https://player.cinezo.live/"
-                this.headers = mapOf("Origin" to "https://player.cinezo.live", "Referer" to "https://player.cinezo.live/")
+                this.headers = mapOf(
+                    "User-Agent" to userAgent,
+                    "Origin" to "https://player.cinezo.live",
+                    "Referer" to "https://player.cinezo.live/"
+                )
                 this.quality = quality
             }
         )

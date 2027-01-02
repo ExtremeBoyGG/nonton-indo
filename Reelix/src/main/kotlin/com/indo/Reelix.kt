@@ -234,7 +234,12 @@ class Reelix : MainAPI() {
         runCatching {
             val resp = app.get(
                 pfUrl,
-                headers = mapOf("Referer" to pfEmbedRef, "Origin" to playerOrigin, "Accept" to "application/json"),
+                headers = mapOf(
+                    "User-Agent" to userAgent,
+                    "Referer" to pfEmbedRef,
+                    "Origin" to playerOrigin,
+                    "Accept" to "application/json"
+                ),
                 timeout = 12L
             )
             if (resp.code in 200..299 && resp.text.isNotBlank()) {
@@ -261,7 +266,11 @@ class Reelix : MainAPI() {
                     counting(
                         newExtractorLink(name, "$name HLS", hls, type = ExtractorLinkType.M3U8) {
                             this.referer = "$playerOrigin/"
-                            this.headers = mapOf("Origin" to playerOrigin, "Referer" to "$playerOrigin/")
+                            this.headers = mapOf(
+                                "User-Agent" to userAgent,
+                                "Origin" to playerOrigin,
+                                "Referer" to "$playerOrigin/"
+                            )
                             this.quality = quality
                         }
                     )
