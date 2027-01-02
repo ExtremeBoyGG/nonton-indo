@@ -134,15 +134,26 @@ class Reelix : MainAPI() {
         val isSeries = url.contains("/tv/") || doc.selectFirst("[data-tv-id]") != null
         val tmdbId = doc.selectFirst("[data-tv-id]")?.attr("data-tv-id")?.toIntOrNull()
             ?: Regex("""/watch/(?:movie|tv)/(\d+)""").find(doc.html())?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val rawTitle = doc.selectFirst("h1")?.text()?.trim()
-            ?: doc.selectFirst("meta[property='og:title']")?.attr("content")?.substringBefore(" full HD")
-                ?.removePrefix("Watch ")?.trim()
+        val ogTitle = doc.selectFirst("meta[property='og:title']")?.attr("content")?.substringBefore(" full HD")
+            ?.removePrefix("Watch ")?.trim()
+        val rawTitle = doc.selectFirst("h1")?.text()?.trim()?.ifBlank { null }
+            ?: ogTitle
+            ?: doc.title().substringBefore(" full HD").removePrefix("Watch ").trim().ifBlank { null }
             ?: name
-        val poster = doc.selectFirst("meta[property='og:image']")?.attr("content")?.takeIf { it.startsWith("http") }
+        val year = Regex("""\b((?:19|20)\d{2})\b""").find(ogTitle.orEmpty() + " " + doc.title())?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val title = rawTitle.replace(Regex("""\s*\(?(?:19|20)\d{2}\)?\s*$"""), "").trim().ifBlank { rawTitle }
+        val rawPoster = doc.selectFirst("meta[property='og:image']")?.attr("content")?.takeIf { it.startsWith("http") }
             ?: doc.selectFirst("img[src*='image.tmdb.org']")?.attr("src")
+        val poster = rawPoster?.let {
+            if (it.contains("wsrv.nl/") && it.contains("url=")) {
+                runCatching {
+                    val enc = Regex("""[?&]url=([^&]+)""").find(it)?.groupValues?.getOrNull(1)
+                    enc?.let { u -> java.net.URLDecoder.decode(u, "UTF-8") }?.takeIf { u -> u.startsWith("http") }
+                }.getOrNull() ?: it
+            } else it
+        }
         val plot = doc.selectFirst("meta[name='description'], meta[property='og:description']")?.attr("content")
             ?.trim()?.ifBlank { null }
-        val year = Regex("""\b((?:19|20)\d{2})\b""").find(doc.title() + " " + rawTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
 
         val response = if (isSeries && tmdbId != null) {
             val seasonNums = doc.select("[data-season]")
@@ -177,7 +188,7 @@ class Reelix : MainAPI() {
                     }
                 }.awaitAll().flatten()
             }.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
-            newTvSeriesLoadResponse(rawTitle, url, TvType.TvSeries, episodes.ifEmpty {
+            newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes.ifEmpty {
                 listOf(newEpisode("tv|$tmdbId|1|1") { this.name = "Episode 1"; this.season = 1; this.episode = 1 })
             }) {
                 this.posterUrl = poster
@@ -186,7 +197,7 @@ class Reelix : MainAPI() {
             }
         } else {
             val data = if (tmdbId != null) "movie|$tmdbId" else url
-            newMovieLoadResponse(rawTitle, url, TvType.Movie, data) {
+            newMovieLoadResponse(title, url, TvType.Movie, data) {
                 this.posterUrl = poster
                 this.plot = plot
                 this.year = year

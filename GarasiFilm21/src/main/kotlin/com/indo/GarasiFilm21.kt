@@ -125,23 +125,38 @@ class GarasiFilm21 : MainAPI() {
 
     override suspend fun load(url: String): LoadResponse {
         val doc = app.get(url, headers = headers, timeout = 20L).document
-        val rawTitle = doc.selectFirst(".data h1, h1.entry-title, h1")?.text()?.trim() ?: name
+        val rawTitle = doc.selectFirst(".hero-logo-img[alt]")?.attr("alt")?.trim()?.ifBlank { null }
+            ?: doc.selectFirst(".data h1, h1.entry-title, h1")?.text()?.trim()?.ifBlank { null }
+            ?: doc.title().substringBefore(" – ").substringBefore(" - ").substringBefore(" | ").trim().ifBlank { null }
+            ?: name
         val title = cleanTitle(rawTitle)
-        val poster = doc.selectFirst(".poster img, meta[property='og:image']")?.let {
-            if (it.tagName() == "meta") fixUrlNull(it.attr("content")) else it.imageUrl()
-        }
-        val backdrop = doc.selectFirst("meta[property='og:image']")?.attr("content")?.let { fixUrlNull(it) }
-            ?.takeIf { it != poster }
-        val plot = doc.selectFirst(".wp-content p, [itemprop='description'] p, meta[property='og:description']")
+        val poster = doc.selectFirst(".mini-poster-box img, .poster img")?.imageUrl()
+            ?: doc.selectFirst("meta[property='og:image']")?.attr("content")?.trim()?.let { fixUrlNull(it) }
+        val backdrop = doc.selectFirst("#hero-info-dynamic")?.attr("data-src")?.trim()?.let { fixUrlNull(it) }
+            ?: doc.selectFirst("meta[property='og:image']")?.attr("content")?.trim()?.let { fixUrlNull(it) }
+                ?.takeIf { it != poster }
+        val plot = doc.selectFirst(".synopsis-content, .wp-content p, [itemprop='description'] p, meta[property='og:description']")
             ?.let { if (it.tagName() == "meta") it.attr("content") else it.text() }
             ?.trim()?.ifBlank { null }
-        val year = doc.selectFirst(".data .date, span[itemprop='dateCreated']")?.text()
-            ?.let { Regex("""\b((?:19|20)\d{2})\b""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+        val releaseLine = doc.select(".tag-meta-line").firstOrNull { it.text().contains("Release", ignoreCase = true) }?.text()
+        val year = doc.select(".gfm-meta-item").firstNotNullOfOrNull {
+            Regex("""^((?:19|20)\d{2})$""").find(it.text().trim())?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }
+            ?: releaseLine?.let { Regex("""\b((?:19|20)\d{2})\b""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+            ?: doc.selectFirst(".data .date, span[itemprop='dateCreated']")?.text()
+                ?.let { Regex("""\b((?:19|20)\d{2})\b""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
             ?: Regex("""\b((?:19|20)\d{2})\b""").find(rawTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val score = doc.selectFirst(".dt_rating_vgs, [itemprop='ratingValue']")?.text()?.trim()?.toDoubleOrNull()
-        val duration = doc.selectFirst(".runtime, span[itemprop='duration']")?.text()
+        val score = doc.selectFirst(".gfm-score-num, .dt_rating_vgs, [itemprop='ratingValue']")?.text()?.trim()?.toDoubleOrNull()
+        val duration = doc.select(".gfm-meta-item").firstNotNullOfOrNull { el ->
+            val t = el.text().trim()
+            val hm = Regex("""(\d+)\s*[jh]\s*(\d+)\s*m""", RegexOption.IGNORE_CASE).find(t)
+            if (hm != null) hm.groupValues[1].toInt() * 60 + hm.groupValues[2].toInt()
+            else Regex("""^(\d+)\s*m(?:in)?$""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        } ?: doc.selectFirst(".runtime, span[itemprop='duration']")?.text()
             ?.let { Regex("""(\d+)""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-        val tags = doc.select(".sgeneros a").map { it.text().trim() }.filter { it.isNotBlank() }.distinct()
+        val tags = doc.selectFirst(".gfm-genre")?.text()?.split("/")
+            ?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct().orEmpty()
+            .ifEmpty { doc.select(".sgeneros a").map { it.text().trim() }.filter { it.isNotBlank() }.distinct() }
         val actors = doc.select(".persons .person .name a, .person [itemprop='name']")
             .map { it.text().trim() }.filter { it.isNotBlank() }.distinct()
         val trailer = doc.select("iframe[src*='youtube.com/embed/'], a[href*='youtube.com/watch']")
