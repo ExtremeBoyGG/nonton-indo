@@ -556,7 +556,7 @@ object DrakorIDToAuth {
             runCatching { cm.flush() }
             val currentUrl = webView.url.orEmpty()
             val merged = LinkedHashMap<String, String>()
-            listOf(MAIN_URL, ACCOUNT_URL, currentUrl).distinct().forEach { u ->
+            listOf(MAIN_URL, "$MAIN_URL/", ACCOUNT_URL, currentUrl).distinct().forEach { u ->
                 if (u.startsWith("https://drakorid.to")) {
                     parseCookies(runCatching { cm.getCookie(u).orEmpty() }.getOrDefault("")).forEach { (k, v) ->
                         if (v.isNotBlank()) merged[k] = v
@@ -577,35 +577,49 @@ object DrakorIDToAuth {
             }
             checking = true
             // Pastikan halaman sudah keluar dari form login dan bukan guest card.
+            // Kembalikan string polos ("PW"/"GUEST"/"OK") agar tidak terkena
+            // double-escaping JSON dari evaluateJavascript Android.
             webView.evaluateJavascript(
                 "(function(){var p=document.querySelector('input[name=\"password\"]');" +
                     "var g=document.querySelector('.sidebar-guest-card,.desktop-login-btn');" +
-                    "return JSON.stringify({hasPw:!!p,hasGuest:!!g});})()"
+                    "return p?'PW':(g?'GUEST':'OK');})()"
             ) { result ->
                 checking = false
                 if (finished) return@evaluateJavascript
-                val raw = result.orEmpty()
-                if (raw.contains("\"hasPw\":true")) {
-                    if (!isAuto) {
-                        Toast.makeText(
-                            context,
-                            "Form login masih terbuka. Selesaikan login dulu lalu simpan sesi.",
-                            Toast.LENGTH_LONG
-                        ).show()
+                val state = result?.trim()?.trim('"').orEmpty()
+                when (state) {
+                    "PW" -> {
+                        if (!isAuto) {
+                            Toast.makeText(
+                                context,
+                                "Form login masih terbuka. Selesaikan login dulu lalu simpan sesi.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        return@evaluateJavascript
                     }
-                    return@evaluateJavascript
-                }
-                if (raw.contains("\"hasGuest\":true")) {
-                    if (!isAuto) {
-                        Toast.makeText(
-                            context,
-                            "Situs masih menampilkan status guest (belum masuk). Pastikan login berhasil dulu.",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    "GUEST" -> {
+                        if (!isAuto) {
+                            Toast.makeText(
+                                context,
+                                "Situs masih menampilkan status guest (belum masuk). Pastikan login berhasil dulu.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        return@evaluateJavascript
                     }
-                    return@evaluateJavascript
+                    "OK" -> Unit
+                    else -> {
+                        if (!isAuto) {
+                            Toast.makeText(
+                                context,
+                                "Belum bisa memastikan status login (coba tekan Simpan lagi).",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        return@evaluateJavascript
+                    }
                 }
-                if (!raw.contains("\"hasPw\":false")) return@evaluateJavascript
                 finished = true
                 autoHandler.removeCallbacksAndMessages(null)
                 prefs(context).edit()
