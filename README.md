@@ -51,6 +51,7 @@
 | <img src=".github/assets/icons/BilibiliTV.ico" width="20" height="20"> Bstation (Bilibili.tv) | [www.bilibili.tv/id](https://www.bilibili.tv/id) | ✅ Stable (tanpa login ≤480P; login akun sendiri di ⚙ untuk HD) |
 | <img src=".github/assets/icons/CA3D.png" width="20" height="20"> CA3D | [ca3d.site](https://ca3d.site) | ✅ Stable |
 | <img src=".github/assets/icons/CGVindo.png" width="20" height="20"> CGVindo | [cgvindo.bond](https://cgvindo.bond) | ✅ Stable |
+| <img src=".github/assets/icons/Cinejoy.svg" width="20" height="20"> Cinejoy | [cinejoy.pk](https://cinejoy.pk) | ✅ Stable |
 | <img src=".github/assets/icons/Donghub.png" width="20" height="20"> Donghub | [donghive.vip](https://donghive.vip) | ✅ Stable |
 | <img src=".github/assets/icons/DoramaIndo.svg" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
