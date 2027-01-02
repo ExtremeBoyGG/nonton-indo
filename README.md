@@ -68,6 +68,7 @@
 | <img src=".github/assets/icons/Filem21.png" width="20" height="20"> Filem21 | [tv14.filem21.net](https://tv14.filem21.net) | ✅ Stable |
 | <img src=".github/assets/icons/Filmapik.webp" width="20" height="20"> Filmapik | [filmapik.college](https://filmapik.college) | ✅ Stable |
 | <img src=".github/assets/icons/Ganteng21.png" width="20" height="20"> Ganteng21 | [ganteng21.org](https://ganteng21.org) | ✅ Stable |
+| <img src=".github/assets/icons/GarasiFilm21.png" width="20" height="20"> GarasiFilm21 | [tv10.gf21.fun](https://tv10.gf21.fun) | ✅ Stable |
 | <img src=".github/assets/icons/GfyMultimedx.png" width="20" height="20"> GfyMultimedx | [gfymultimedx.online](https://gfymultimedx.online) | ⚠️ Login lewat pengaturan plugin (⚙), halaman situs |
 | <img src=".github/assets/icons/GudangFilm.jpg" width="20" height="20"> GudangFilm | [gudangfilm.cam](https://gudangfilm.cam) | ✅ Stable |
 | <img src=".github/assets/icons/Idlix.png" width="20" height="20"> Idlix | [z4.idlixku.com](https://z4.idlixku.com) | ✅ Stable |
@@ -92,9 +93,11 @@
 | <img src=".github/assets/icons/Oppadrama.png" width="20" height="20"> Oppadrama | [v3.oppadrama.cc](https://v3.oppadrama.cc) | ✅ Stable |
 | <img src=".github/assets/icons/Otakudesu.png" width="20" height="20"> Otakudesu | [otakudesu.host](https://otakudesu.host) | ✅ Stable |
 | <img src=".github/assets/icons/PencuriMovie.ico" width="20" height="20"> PencuriMovie | [pencurimovie.cfd](https://pencurimovie.cfd) | ✅ Stable |
+| <img src=".github/assets/icons/PilihFilm.png" width="20" height="20"> PilihFilm | [pilihfilm.my.id](https://pilihfilm.my.id) | ✅ Stable |
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.baby](https://pusatmovie21.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Rebahin.png" width="20" height="20"> Rebahin | [rebahin21.media](https://rebahin21.media) | ✅ Stable |
+| <img src=".github/assets/icons/Reelix.png" width="20" height="20"> Reelix | [reelix.ac](https://reelix.ac) | ✅ Stable |
 | <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.baby](https://sarangfilm.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new14.savefilm21info.com](https://new14.savefilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/Sokuja.png" width="20" height="20"> Sokuja | [x7.sokuja.uk](https://x7.sokuja.uk) | ✅ Stable |
