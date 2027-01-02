@@ -428,6 +428,8 @@ object LayarAsiaVerify {
         val autoHandler = Handler(Looper.getMainLooper())
         var dialogRef: AlertDialog? = null
         var finished = false
+        var pageLoaded = false
+        var checkingDom = false
         var trySaveFn: ((Boolean) -> Unit)? = null
 
         val webView = WebView(context).apply {
@@ -448,10 +450,16 @@ object LayarAsiaVerify {
                     return !isAllowedVerifyHost(uri)
                 }
 
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    pageLoaded = false
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    pageLoaded = true
                     runCatching { CookieManager.getInstance().flush() }
-                    trySaveFn?.invoke(true)
+                    autoHandler.postDelayed({ trySaveFn?.invoke(true) }, 1200L)
                 }
             }
             // Blokir popup / redirect iklan agar verifikasi Cloudflare tetap di layarasia.
@@ -492,37 +500,112 @@ object LayarAsiaVerify {
             setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
         }
 
-        fun attemptSave(isAuto: Boolean) {
+        fun finishAndSave(cookies: String, origin: String, isAuto: Boolean) {
             if (finished) return
+            finished = true
+            autoHandler.removeCallbacksAndMessages(null)
+            save(context, cookies, ua, origin)
+            runCatching { CookieManager.getInstance().flush() }
+            Toast.makeText(
+                context,
+                if (isAuto) "Katalog muncul & verifikasi tersimpan! Buka lagi LayarAsia."
+                else "Verifikasi tersimpan! Buka lagi LayarAsia.",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
+        }
+
+        fun isChallengeTitleText(title: String): Boolean {
+            val t = title.lowercase()
+            return t.isBlank() ||
+                t.contains("just a moment") ||
+                t.contains("attention required") ||
+                t.contains("checking your browser") ||
+                t.contains("tunggu sebentar") ||
+                t.contains("memverifikasi") ||
+                t.contains("verifying") ||
+                t.contains("security check") ||
+                t.contains("one more step") ||
+                t.contains("cloudflare")
+        }
+
+        fun attemptSave(isAuto: Boolean) {
+            if (finished || (isAuto && checkingDom)) return
             val finalUrl = webView.url?.ifBlank { null } ?: mainUrl
             val pageTitle = webView.title.orEmpty()
-            val isChallengeTitle = pageTitle.contains("Just a moment", ignoreCase = true) ||
-                pageTitle.contains("Attention Required", ignoreCase = true) ||
-                pageTitle.contains("Checking your browser", ignoreCase = true)
+            val challengeTitle = isChallengeTitleText(pageTitle)
             val origin = Regex("""https?://[^/]+""").find(finalUrl)?.value?.takeIf {
                 isAllowedVerifyHost(runCatching { Uri.parse(it) }.getOrNull())
             } ?: mainUrl
             val cookies = collectCookies(listOf(finalUrl, origin, mainUrl, "https://server-2.layar.asia", "https://layar.asia"))
             val cfVal = extractCookieValue(cookies, "cf_clearance")
             val validCf = !cookies.isBlank() && cfVal != null && cfVal.length >= 20
-            if (validCf && (!isAuto || cfVal != initialCf || !isChallengeTitle)) {
-                finished = true
-                autoHandler.removeCallbacksAndMessages(null)
-                save(context, cookies, ua, origin)
-                runCatching { CookieManager.getInstance().flush() }
-                Toast.makeText(
-                    context,
-                    if (isAuto) "Verifikasi otomatis tersimpan! Buka lagi LayarAsia."
-                    else "Verifikasi tersimpan! Buka lagi LayarAsia.",
-                    Toast.LENGTH_LONG
-                ).show()
-                runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
-            } else if (!isAuto) {
+
+            // Untuk auto-save: jangan pernah tutup dialog saat masih loading, judul kosong/challenge, atau belum selesai verifikasi.
+            if (isAuto && (!validCf || !pageLoaded || challengeTitle)) return
+
+            if (!validCf) {
                 Toast.makeText(
                     context,
                     "Cookie verifikasi belum terbit. Selesaikan centangnya dan tunggu katalog situs muncul, lalu tekan Simpan lagi.",
                     Toast.LENGTH_LONG
                 ).show()
+                return
+            }
+
+            // Pastikan DOM benar-benar tidak sedang di halaman challenge Cloudflare & katalog LayarAsia sudah tampil.
+            checkingDom = true
+            val domProbeJs = "(function(){" +
+                "var body=(document.body&&document.body.innerText||'').toLowerCase();" +
+                "var hasCf=!!(document.querySelector('#challenge-running,#challenge-stage,#challenge-form,#cf-spinner,iframe[src*=\"challenges.cloudflare.com\"]')" +
+                "||body.indexOf('just a moment')!==-1||body.indexOf('checking your browser')!==-1" +
+                "||body.indexOf('verify you are human')!==-1||body.indexOf('verifying you are human')!==-1" +
+                "||body.indexOf('tunggu sebentar')!==-1||body.indexOf('verifikasi bahwa anda manusia')!==-1" +
+                "||body.indexOf('memverifikasi bahwa anda')!==-1);" +
+                "if(hasCf)return 'CF';" +
+                "var cards=document.querySelectorAll('article.bs,.listupd article,.film-item,.releases,a[href*=\"/series/\"]').length;" +
+                "return cards>=3?'READY':'WAIT';" +
+                "})()"
+            runCatching {
+                webView.evaluateJavascript(domProbeJs) { raw ->
+                    checkingDom = false
+                    if (finished) return@evaluateJavascript
+                    val state = raw?.trim()?.trim('"').orEmpty()
+                    when (state) {
+                        "READY" -> {
+                            // Auto-save wajib menunggu DOM katalog benar-benar tampil (READY).
+                            // Bila cf_clearance sama persis dengan awal namun katalog sudah tampil normal, boleh simpan.
+                            if (!isAuto || cfVal != initialCf || !challengeTitle) {
+                                finishAndSave(cookies, origin, isAuto)
+                            }
+                        }
+                        "CF" -> {
+                            if (!isAuto) {
+                                Toast.makeText(
+                                    context,
+                                    "Verifikasi Cloudflare masih berjalan — tunggu sampai katalog LayarAsia muncul, lalu tekan Simpan lagi.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                        else -> {
+                            if (!isAuto) {
+                                if (!challengeTitle) {
+                                    finishAndSave(cookies, origin, false)
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Halaman masih memuat — tunggu sampai katalog LayarAsia muncul, lalu tekan Simpan lagi.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }.onFailure {
+                checkingDom = false
+                if (!isAuto && !challengeTitle) finishAndSave(cookies, origin, false)
             }
         }
         trySaveFn = ::attemptSave
