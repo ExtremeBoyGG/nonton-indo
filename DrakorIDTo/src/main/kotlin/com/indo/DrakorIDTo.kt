@@ -281,7 +281,7 @@ class DrakorIDTo : MainAPI() {
     private fun decodeBase64Safe(raw: String): String? {
         val unesc = raw.replace("&amp;", "&").trim()
         val maybeDecoded = if (unesc.contains("%")) {
-            runCatching { URLDecoder.decode(unesc, "UTF-8") }.getOrDefault(unesc)
+            runCatching { URLDecoder.decode(unesc.replace("+", "%2B"), "UTF-8") }.getOrDefault(unesc)
         } else {
             unesc
         }

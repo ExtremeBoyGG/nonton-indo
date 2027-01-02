@@ -39,7 +39,7 @@
 
 | Plugin | Situs | Status |
 |---|---|---|
-| <img src=".github/assets/icons/AdikFilm.png" width="20" height="20"> AdikFilm | [tv3.adikfilm.bond](https://tv3.adikfilm.bond) | ⚠️ Unstable |
+| <img src=".github/assets/icons/AdikFilm.png" width="20" height="20"> AdikFilm | [tv3.adikfilm.bond](https://tv3.adikfilm.bond) | ⚠️ Unstable<br><sub>Terproteksi Cloudflare (`HTTP 403`) — bisa lolos di sebagian koneksi, tapi bisa tertahan</sub> |
 | <img src=".github/assets/icons/Anichin.webp" width="20" height="20"> Anichin | [anichin.moe](https://anichin.moe) | ✅ Stable |
 | <img src=".github/assets/icons/Animasu.png" width="20" height="20"> Animasu | [animasuid.com](https://animasuid.com) | ✅ Stable |
 | <img src=".github/assets/icons/AnimeIndo.png" width="20" height="20"> AnimeIndo | [anime-indo.lol](https://anime-indo.lol) | ✅ Stable |
@@ -52,13 +52,13 @@
 | <img src=".github/assets/icons/BilibiliTV.png" width="20" height="20"> Bstation (Bilibili.tv) | [www.bilibili.tv/id](https://www.bilibili.tv/id) | ✅ Stable (tanpa login ≤480P; login akun sendiri di ⚙ untuk HD) |
 | <img src=".github/assets/icons/CA3D.png" width="20" height="20"> CA3D | [ca3d.site](https://ca3d.site) | ✅ Stable |
 | <img src=".github/assets/icons/CGVindo.png" width="20" height="20"> CGVindo | [cgvindo.bond](https://cgvindo.bond) | ✅ Stable |
-| <img src=".github/assets/icons/Cinejoy.png" width="20" height="20"> Cinejoy | [cinejoy.pk](https://cinejoy.pk) | ⚠️ Unstable |
+| <img src=".github/assets/icons/Cinejoy.png" width="20" height="20"> Cinejoy | [cinejoy.pk](https://cinejoy.pk) | ⚠️ Unstable<br><sub>Domain asli diblokir ISP; stream pakai Punkflix (film bioskop baru bisa 404)</sub> |
 | <img src=".github/assets/icons/Donghub.png" width="20" height="20"> Donghub | [donghive.vip](https://donghive.vip) | ✅ Stable |
 | <img src=".github/assets/icons/DoramaIndo.png" width="20" height="20"> DoramaIndo | [doramaindo.ai](https://doramaindo.ai) | ✅ Stable |
-| <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Unstable |
+| <img src=".github/assets/icons/DrakorIDTo.png" width="20" height="20"> DrakorID | [drakorid.to](https://drakorid.to) | ⚠️ Unstable<br><sub>Wajib login email &amp; password lewat ⚙ (Google login diblokir WebView)</sub> |
 | <img src=".github/assets/icons/DrakorID.png" width="20" height="20"> DrakorID Biru | [drakorid.bar](https://drakorid.bar) | ✅ Stable |
 | <img src=".github/assets/icons/DrakorIDTop.png" width="20" height="20"> DrakorID Hijau | [indo.drakor-id.top](https://indo.drakor-id.top) | ✅ Stable |
-| <img src=".github/assets/icons/DrakorIDMy.png" width="20" height="20"> DrakorID My | [drakorid.my.id](https://drakorid.my.id) | ⚠️ Unstable |
+| <img src=".github/assets/icons/DrakorIDMy.png" width="20" height="20"> DrakorID My | [drakorid.my.id](https://drakorid.my.id) | ⚠️ Unstable<br><sub>Domain gagal di-resolve dari sebagian ISP/DNS (butuh DNS/DoH 1.1.1.1)</sub> |
 | <img src=".github/assets/icons/DrakorKita.png" width="20" height="20"> DrakorKita | [drakor.kita.mobi](https://drakor.kita.mobi) | ✅ Stable |
 | <img src=".github/assets/icons/Dramacool9.webp" width="20" height="20"> Dramacool9 | [dramacool9.com.ro](https://dramacool9.com.ro) | ✅ Stable |
 | <img src=".github/assets/icons/DramaEncode.jpg" width="20" height="20"> DramaEncode | [dramaencode.autos](https://dramaencode.autos) | ✅ Stable |
@@ -71,7 +71,7 @@
 | <img src=".github/assets/icons/Filmapik.webp" width="20" height="20"> Filmapik | [filmapik.college](https://filmapik.college) | ✅ Stable (butuh DNS/DoH di sebagian ISP) |
 | <img src=".github/assets/icons/Ganteng21.png" width="20" height="20"> Ganteng21 | [ganteng21.org](https://ganteng21.org) | ✅ Stable |
 | <img src=".github/assets/icons/GarasiFilm21.png" width="20" height="20"> GarasiFilm21 | [tv10.gf21.fun](https://tv10.gf21.fun) | ✅ Stable |
-| <img src=".github/assets/icons/GfyMultimedx.png" width="20" height="20"> GfyMultimedx | [gfymultimedx.online](https://gfymultimedx.online) | ⚠️ Unstable |
+| <img src=".github/assets/icons/GfyMultimedx.png" width="20" height="20"> GfyMultimedx | [gfymultimedx.online](https://gfymultimedx.online) | ⚠️ Unstable<br><sub>Wajib login di ⚙ + player pakai Cloudflare Turnstile per-putaran</sub> |
 | <img src=".github/assets/icons/GudangFilm.jpg" width="20" height="20"> GudangFilm | [gudangfilm.cam](https://gudangfilm.cam) | ✅ Stable |
 | <img src=".github/assets/icons/Idlix.png" width="20" height="20"> Idlix | [z4.idlixku.com](https://z4.idlixku.com) | ✅ Stable |
 | <img src=".github/assets/icons/IndoXXIdlix.png" width="20" height="20"> IndoXXIdlix | [indoxxidlix.asia](https://indoxxidlix.asia) | ✅ Stable (butuh DNS/DoH di sebagian ISP) |
@@ -83,7 +83,7 @@
 | <img src=".github/assets/icons/KlikXXiApp.png" width="20" height="20"> KlikXXi App | [klikxxi.app](https://klikxxi.app) | ✅ Stable |
 | <img src=".github/assets/icons/Kuramanime.png" width="20" height="20"> Kuramanime | [v21.kuramanime.bet](https://v21.kuramanime.bet) | ✅ Stable |
 | <img src=".github/assets/icons/Kuronime.png" width="20" height="20"> Kuronime | [kuronime.sbs](https://kuronime.sbs) | ✅ Stable |
-| <img src=".github/assets/icons/LayarAsia.png" width="20" height="20"> LayarAsia | [server-2.layar.asia](https://server-2.layar.asia) | ⚠️ Unstable |
+| <img src=".github/assets/icons/LayarAsia.png" width="20" height="20"> LayarAsia | [server-2.layar.asia](https://server-2.layar.asia) | ⚠️ Unstable<br><sub>Terproteksi Cloudflare (bila gelap, verifikasi sekali di ⚙)</sub> |
 | <img src=".github/assets/icons/LayarWarna21.png" width="20" height="20"> LayarWarna21 | [layarwarna21.se](https://layarwarna21.se) | ✅ Stable (butuh DNS/DoH di sebagian ISP) |
 | <img src=".github/assets/icons/LK21.png" width="20" height="20"> LK21 | [tv1.nontondrama.vip](https://tv1.nontondrama.vip) / [tv13.lk21official.cc](https://tv13.lk21official.cc) | ✅ Stable |
 | <img src=".github/assets/icons/MovieBox.png" width="20" height="20"> MovieBox | [themoviebox.org](https://themoviebox.org) | ✅ Stable (domain web diblokir sebagian ISP; API aktif) |
@@ -99,7 +99,7 @@
 | <img src=".github/assets/icons/PusatFilm.png" width="20" height="20"> PusatFilm | [new3.pusatfilm21info.com](https://new3.pusatfilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/PusatMovie21.png" width="20" height="20"> PusatMovie21 | [pusatmovie21.baby](https://pusatmovie21.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Rebahin.png" width="20" height="20"> Rebahin | [rebahin21.media](https://rebahin21.media) | ✅ Stable |
-| <img src=".github/assets/icons/Reelix.png" width="20" height="20"> Reelix | [reelix.ac](https://reelix.ac) | ⚠️ Unstable |
+| <img src=".github/assets/icons/Reelix.png" width="20" height="20"> Reelix | [reelix.ac](https://reelix.ac) | ⚠️ Unstable<br><sub>Katalog sehat; stream pakai Punkflix (film bioskop baru bisa 404)</sub> |
 | <img src=".github/assets/icons/SarangFilm21.png" width="20" height="20"> SarangFilm21 | [sarangfilm.baby](https://sarangfilm.baby) | ✅ Stable |
 | <img src=".github/assets/icons/Savefilm21.png" width="20" height="20"> Savefilm21 | [new14.savefilm21info.com](https://new14.savefilm21info.com) | ✅ Stable |
 | <img src=".github/assets/icons/Sokuja.png" width="20" height="20"> Sokuja | [x7.sokuja.uk](https://x7.sokuja.uk) | ✅ Stable |
