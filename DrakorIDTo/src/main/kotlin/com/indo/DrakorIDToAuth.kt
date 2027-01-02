@@ -565,22 +565,28 @@ object DrakorIDToAuth {
             }
             val cookies = cookieString(merged)
             val ua = webView.settings.userAgentString.orEmpty()
-            if (currentUrl.isBlank() || currentUrl.contains("/login", ignoreCase = true) || cookies.isBlank()) {
+            if (currentUrl.isBlank() ||
+                !currentUrl.startsWith("https://drakorid.to") ||
+                currentUrl.contains("/login", ignoreCase = true) ||
+                cookies.isBlank()
+            ) {
                 if (!isAuto) {
                     Toast.makeText(
                         context,
-                        "Selesaikan login dulu sampai halaman berpindah dari halaman login.",
+                        "Selesaikan login dulu sampai halaman berpindah ke beranda drakorid.to.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
                 return
             }
             checking = true
-            // Pastikan halaman sudah keluar dari form login dan bukan guest card.
-            // Kembalikan string polos ("PW"/"GUEST"/"OK") agar tidak terkena
+            // Pastikan halaman sudah keluar dari form login, bukan halaman loading/Cloudflare, dan bukan guest card.
+            // Kembalikan string polos ("PW"/"GUEST"/"WAIT"/"OK") agar tidak terkena
             // double-escaping JSON dari evaluateJavascript Android.
             webView.evaluateJavascript(
-                "(function(){var p=document.querySelector('input[name=\"password\"]');" +
+                "(function(){var t=(document.body&&document.body.innerText||'').toLowerCase();" +
+                    "if(t.length<80||t.indexOf('just a moment')!==-1||t.indexOf('tunggu sebentar')!==-1||t.indexOf('verifying')!==-1||document.querySelector('#challenge-running,#challenge-stage'))return 'WAIT';" +
+                    "var p=document.querySelector('input[name=\"password\"]');" +
                     "var g=document.querySelector('.sidebar-guest-card,.desktop-login-btn');" +
                     "return p?'PW':(g?'GUEST':'OK');})()"
             ) { result ->
@@ -588,6 +594,16 @@ object DrakorIDToAuth {
                 if (finished) return@evaluateJavascript
                 val state = result?.trim()?.trim('"').orEmpty()
                 when (state) {
+                    "WAIT" -> {
+                        if (!isAuto) {
+                            Toast.makeText(
+                                context,
+                                "Halaman masih memuat atau verifikasi belum selesai. Tunggu sampai beranda akun muncul, lalu tekan Simpan lagi.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        return@evaluateJavascript
+                    }
                     "PW" -> {
                         if (!isAuto) {
                             Toast.makeText(
