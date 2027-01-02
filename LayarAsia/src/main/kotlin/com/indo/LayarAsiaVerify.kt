@@ -516,7 +516,7 @@ object LayarAsiaVerify {
                     else "Verifikasi tersimpan! Buka lagi LayarAsia.",
                     Toast.LENGTH_LONG
                 ).show()
-                dialogRef?.dismiss()
+                runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
             } else if (!isAuto) {
                 Toast.makeText(
                     context,
@@ -542,7 +542,7 @@ object LayarAsiaVerify {
                 makeTvButton(context, "Batal", Color.parseColor("#8B2635")) {
                     finished = true
                     autoHandler.removeCallbacksAndMessages(null)
-                    dialogRef?.dismiss()
+                    runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
                 },
                 lp(1.3f)
             )

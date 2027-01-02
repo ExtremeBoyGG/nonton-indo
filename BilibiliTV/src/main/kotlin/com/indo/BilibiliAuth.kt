@@ -444,7 +444,7 @@ object BilibiliAuth {
             .setView(
                 buildWebContainer(
                     context, webView,
-                    closeLabel = "Tutup", onClose = { dialogRef?.dismiss() }
+                    closeLabel = "Tutup", onClose = { runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() } }
                 )
             )
             .create()
@@ -491,7 +491,7 @@ object BilibiliAuth {
                 .putLong(KEY_SAVED_AT, System.currentTimeMillis())
                 .apply()
             runCatching { CookieManager.getInstance().flush() }
-            dialogRef?.dismiss()
+            runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
             onDone(
                 if (isAuto) "Sesi Bstation otomatis tersimpan (${flags.joinToString(", ")})!"
                 else "Sesi Bstation tersimpan (${flags.joinToString(", ")})! Kualitas video akan mengikuti hak akunmu."
@@ -510,7 +510,7 @@ object BilibiliAuth {
                     onClose = {
                         finished = true
                         autoHandler.removeCallbacksAndMessages(null)
-                        dialogRef?.dismiss()
+                        runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
                     }
                 )
             )

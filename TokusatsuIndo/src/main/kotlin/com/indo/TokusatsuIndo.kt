@@ -103,9 +103,9 @@ class TokusatsuIndo : MainAPI() {
         if (ids.isEmpty()) return emptyMap()
         return ids.chunked(100).flatMap { chunk ->
             tryParseJson<List<Media>>(
-                app.get("$api/media?_fields=id,source_url&per_page=100&include=${chunk.joinToString(",")}").text
+                app.get("$api/media?_fields=id,source_url&per_page=100&include=${chunk.joinToString(",")}", timeout = 15L).text
             ).orEmpty()
-        }.filter { !it.sourceUrl.isNullOrBlank() }.associate { it.id to it.sourceUrl!! }
+        }.mapNotNull { it.sourceUrl?.takeIf(String::isNotBlank)?.let { s -> it.id to s } }.toMap()
     }
 
     /**

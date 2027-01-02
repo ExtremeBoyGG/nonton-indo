@@ -531,7 +531,7 @@ object DrakorIDToAuth {
             .setView(
                 buildWebContainer(
                     context, webView, ACCOUNT_URL, "Akun",
-                    closeLabel = "Tutup", onClose = { dialogRef?.dismiss() }
+                    closeLabel = "Tutup", onClose = { runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() } }
                 )
             )
             .create()
@@ -628,7 +628,7 @@ object DrakorIDToAuth {
                     .putLong(KEY_SAVED_AT, System.currentTimeMillis())
                     .apply()
                 runCatching { cm.flush() }
-                dialogRef?.dismiss()
+                runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
                 onDone(
                     if (isAuto) "Sesi login drakorid.to otomatis tersimpan!"
                     else "Sesi login drakorid.to berhasil disimpan!"
@@ -648,7 +648,7 @@ object DrakorIDToAuth {
                     onClose = {
                         finished = true
                         autoHandler.removeCallbacksAndMessages(null)
-                        dialogRef?.dismiss()
+                        runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
                     }
                 )
             )

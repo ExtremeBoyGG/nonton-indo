@@ -568,7 +568,7 @@ object GfyAuth {
         var dialogRef: AlertDialog? = null
         val (view, _) = buildWebContainer(
             context, webView, ACCOUNT_URL, "Profil",
-            closeLabel = "Tutup", onClose = { dialogRef?.dismiss() }
+            closeLabel = "Tutup", onClose = { runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() } }
         )
         val dialog = AlertDialog.Builder(context)
             .setTitle("Akun GfyMultimedx")
@@ -646,7 +646,7 @@ object GfyAuth {
                 return
             }
             val merged = LinkedHashMap<String, String>()
-            listOf(MAIN_URL, ACCOUNT_URL).forEach { u ->
+            listOf(MAIN_URL, "$MAIN_URL/", ACCOUNT_URL).distinct().forEach { u ->
                 parseCookies(runCatching { cm.getCookie(u).orEmpty() }.getOrDefault("")).forEach { (k, v) ->
                     if (v.isNotBlank()) merged[k] = v
                 }
@@ -675,7 +675,7 @@ object GfyAuth {
                 LEGACY_KEYS.forEach { editor.remove(it) }
                 editor.apply()
                 runCatching { cm.flush() }
-                dialogRef?.dismiss()
+                runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
                 onDone(
                     if (isAuto) "Sesi login GfyMultimedx otomatis tersimpan!"
                     else "Sesi login dari halaman situs tersimpan. Detail dan putar sekarang terbuka."
@@ -735,7 +735,7 @@ object GfyAuth {
             onClose = {
                 finished = true
                 autoHandler.removeCallbacksAndMessages(null)
-                dialogRef?.dismiss()
+                runCatching { if (dialogRef?.isShowing == true) dialogRef?.dismiss() }
             }
         )
         saveBtnRef = saveBtn
