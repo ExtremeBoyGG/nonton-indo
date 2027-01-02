@@ -154,9 +154,21 @@ class ArrowTV(private val appContext: Context) : TmdbProvider() {
     // label. Filtering all digits would read 1920804 and label it 2160p.
     private fun parseResolution(raw: String?): Int? {
         if (raw.isNullOrBlank()) return null
-        val heightPart = raw.substringAfterLast('x').substringAfterLast('X')
-            .substringAfterLast('×')
-        return heightPart.filter { it.isDigit() }.toIntOrNull()?.takeIf { it in 100..4320 }
+        val m = Regex("""(\d+)\s*[xX×]\s*(\d+)""").find(raw)
+        if (m != null) {
+            val w = m.groupValues[1].toIntOrNull() ?: 0
+            val h = m.groupValues[2].toIntOrNull() ?: 0
+            return when {
+                w >= 3800 || h >= 2160 -> 2160
+                w >= 2500 || h >= 1440 -> 1440
+                w >= 1900 || h >= 1080 -> 1080
+                w >= 1260 || h >= 720 -> 720
+                w >= 840 || h >= 480 -> 480
+                w >= 600 || h >= 360 -> 360
+                else -> h.takeIf { it in 100..4320 }
+            }
+        }
+        return raw.filter { it.isDigit() }.toIntOrNull()?.takeIf { it in 100..4320 }
     }
 
     private suspend fun fetchDirectStream(

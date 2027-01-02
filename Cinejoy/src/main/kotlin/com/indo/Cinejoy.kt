@@ -507,14 +507,16 @@ class Cinejoy : MainAPI() {
     }
 
     private fun parseQuality(resStr: String): Int {
-        val h = resStr.substringAfterLast('x').substringAfterLast('X').filter { it.isDigit() }.toIntOrNull() ?: 0
+        val m = Regex("""(\d+)\s*[xX]\s*(\d+)""").find(resStr)
+        val w = m?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val h = m?.groupValues?.getOrNull(2)?.toIntOrNull() ?: resStr.filter { it.isDigit() }.toIntOrNull() ?: 0
         return when {
-            h >= 2160 -> Qualities.P2160.value
-            h >= 1440 -> Qualities.P1440.value
-            h >= 1080 -> Qualities.P1080.value
-            h >= 720 -> Qualities.P720.value
-            h >= 480 -> Qualities.P480.value
-            h >= 360 -> Qualities.P360.value
+            w >= 3800 || h >= 2160 -> Qualities.P2160.value
+            w >= 2500 || h >= 1440 -> Qualities.P1440.value
+            w >= 1900 || h >= 1080 -> Qualities.P1080.value
+            w >= 1260 || h >= 720 -> Qualities.P720.value
+            w >= 840 || h >= 480 -> Qualities.P480.value
+            w >= 600 || h >= 360 -> Qualities.P360.value
             else -> Qualities.Unknown.value
         }
     }

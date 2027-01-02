@@ -253,14 +253,16 @@ class Reelix : MainAPI() {
                         is String -> qRaw
                         else -> ""
                     }
-                    val h = resStr.substringAfterLast('x').substringAfterLast('X').filter { it.isDigit() }.toIntOrNull() ?: 0
+                    val mRes = Regex("""(\d+)\s*[xX]\s*(\d+)""").find(resStr)
+                    val w = mRes?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    val h = mRes?.groupValues?.getOrNull(2)?.toIntOrNull() ?: resStr.filter { it.isDigit() }.toIntOrNull() ?: 0
                     val quality = when {
-                        h >= 2160 -> Qualities.P2160.value
-                        h >= 1440 -> Qualities.P1440.value
-                        h >= 1080 -> Qualities.P1080.value
-                        h >= 720 -> Qualities.P720.value
-                        h >= 480 -> Qualities.P480.value
-                        h >= 360 -> Qualities.P360.value
+                        w >= 3800 || h >= 2160 -> Qualities.P2160.value
+                        w >= 2500 || h >= 1440 -> Qualities.P1440.value
+                        w >= 1900 || h >= 1080 -> Qualities.P1080.value
+                        w >= 1260 || h >= 720 -> Qualities.P720.value
+                        w >= 840 || h >= 480 -> Qualities.P480.value
+                        w >= 600 || h >= 360 -> Qualities.P360.value
                         else -> Qualities.Unknown.value
                     }
                     counting(
@@ -311,7 +313,7 @@ class Reelix : MainAPI() {
         }
 
         if (!foundAny) {
-            throw ErrorLoadingException("Tautan putar $name tidak ditemukan untuk judul ini.")
+            throw ErrorLoadingException("Tautan putar $name belum tersedia untuk judul ini (biasanya film bioskop/belum rilis digital).")
         }
         return true
     }
